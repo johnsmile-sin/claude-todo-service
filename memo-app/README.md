@@ -1,7 +1,7 @@
 # MY TODO — 할일 관리 앱
 
-Firebase 기반 실시간 할일 관리 웹 앱입니다.  
-회원가입·로그인 후 개인 할일을 추가·완료·삭제할 수 있으며, 데이터는 Firebase Realtime Database에 실시간으로 저장됩니다.
+Firebase 기반 할일 관리 웹 앱입니다.  
+회원가입·로그인 후 개인 할일을 추가·완료·삭제할 수 있으며, 데이터는 Render에 배포된 백엔드 서버를 거쳐 Firebase Realtime Database에 저장됩니다.
 
 ---
 
@@ -37,7 +37,7 @@ Firebase 기반 실시간 할일 관리 웹 앱입니다.
 ### 기술
 | 기능 | 설명 |
 |------|------|
-| 실시간 동기화 | Firebase `onValue` 리스너로 즉시 반영 |
+| 동기화 | 5초마다 백엔드에서 할일 목록을 다시 불러와 반영 (폴링) |
 | 반응형 | 데스크탑·태블릿·모바일 지원 |
 
 ---
@@ -45,11 +45,56 @@ Firebase 기반 실시간 할일 관리 웹 앱입니다.
 ## 기술 스택
 
 - **Frontend** — HTML5, CSS3, Vanilla JavaScript (ES Modules)
+- **Backend** — Node.js, Express, firebase-admin
 - **인증** — Firebase Authentication (Email / Password)
 - **데이터베이스** — Firebase Realtime Database
-- **배포** — Vercel
+- **배포** — 프론트엔드: Vercel / 백엔드: Render
 - **버전 관리** — Git + GitHub
 - **CI/CD** — GitHub → Vercel 자동 배포
+
+---
+
+## 시스템 구조
+
+```
+브라우저 (Vercel, memo-app/)
+   │  fetch + Authorization: Bearer <idToken>
+   ▼
+백엔드 서버 (Render, backend/)
+   │  Firebase Auth REST API / Realtime Database REST API
+   ▼
+Firebase (Authentication + Realtime Database)
+```
+
+프론트엔드는 Firebase를 직접 호출하지 않습니다.  
+모든 요청은 [api.js](api.js)를 통해 Render 백엔드(`https://claude-todo-service.onrender.com`)로 보내고, 백엔드가 Firebase를 대신 호출합니다.
+
+### Render 백엔드의 역할
+
+| 역할 | 설명 | 코드 |
+|------|------|------|
+| 로그인·회원가입 | 이메일·비밀번호로 Firebase 인증을 호출하고 idToken 반환 | `backend/src/routes/auth.js` |
+| 토큰 검증 | 요청마다 idToken을 `verifyIdToken`으로 확인 | `backend/src/middleware/auth.js` |
+| 할일 CRUD | 할일 조회·생성·수정·삭제를 Realtime Database에 요청 | `backend/src/routes/todos.js` |
+| 프로필 조회 | 소속·이름·이메일 조회 | `backend/src/routes/users.js` |
+| CORS 제어 | `FRONTEND_URL`에 등록된 도메인 요청만 허용 | `backend/index.js` |
+
+> 백엔드는 **사용자의 idToken**으로 DB를 호출하므로 Firebase 보안 규칙이 그대로 적용됩니다.  
+> 규칙이 맞지 않으면 Render 로그에 `"error" : "Permission denied"`가 찍히고 화면에는 데이터가 보이지 않습니다.
+
+### API 엔드포인트
+
+| 메서드 | 경로 | 설명 | 인증 |
+|------|------|------|------|
+| POST | `/api/auth/login` | 로그인 | - |
+| POST | `/api/auth/signup` | 회원가입 | - |
+| POST | `/api/auth/logout` | 로그아웃 (refresh token 폐기) | 선택 |
+| POST | `/api/auth/forgot-password` | 비밀번호 재설정 메일 발송 | - |
+| GET | `/api/users/me` | 내 프로필 조회 | 필요 |
+| GET | `/api/todos` | 할일 목록 | 필요 |
+| POST | `/api/todos` | 할일 생성 | 필요 |
+| PATCH | `/api/todos/:id` | 할일 수정 | 필요 |
+| DELETE | `/api/todos/:id` | 할일 삭제 | 필요 |
 
 ---
 
@@ -84,10 +129,23 @@ app.html (로그인 필요)
 ## 파일 구조
 
 ```
-20260603_vibe_st/           프로젝트 루트 (git 레포)
+claude-todo-service/        프로젝트 루트 (git 레포)
 ├── .gitignore
-└── memo-app/               서비스 디렉토리 (Vercel Root Directory)
-    ├── firebase-config.js      Firebase 초기화 공유 모듈
+├── backend/                백엔드 서버 (Render 배포)
+│   ├── index.js                Express 서버 진입점 · CORS 설정
+│   ├── package.json
+│   ├── .env.example            환경변수 예시
+│   └── src/
+│       ├── firebase-admin.js   Firebase Admin 초기화 · DB REST 호출 헬퍼
+│       ├── middleware/
+│       │   └── auth.js         idToken 검증 미들웨어
+│       └── routes/
+│           ├── auth.js         로그인·회원가입·로그아웃·비밀번호 찾기
+│           ├── todos.js        할일 CRUD
+│           └── users.js        프로필 조회
+└── memo-app/               프론트엔드 (Vercel Root Directory)
+    ├── api.js                  백엔드 API 호출 모듈 (BASE_URL 설정)
+    ├── firebase-config.js      (사용 안 함 — 백엔드로 이전됨)
     ├── index.html              로그인 페이지
     ├── login.js                로그인 로직
     ├── signup.html             회원가입 페이지
@@ -165,15 +223,42 @@ Firebase 콘솔 → Authentication → Sign-in method
 
 ---
 
+## Render 백엔드 설정
+
+Render 대시보드 → `claude-todo-service` → **Environment**에 아래 환경변수를 등록합니다.
+
+| 변수 | 설명 |
+|------|------|
+| `FRONTEND_URL` | 프론트엔드 도메인 (CORS 허용) — `https://memo-app-nu-eight.vercel.app` |
+| `FIREBASE_API_KEY` | Firebase Web API Key (프로젝트 설정 > 일반) |
+| `FIREBASE_PROJECT_ID` | `vibe-coding-backend-b283f` |
+| `FIREBASE_DATABASE_URL` | `https://vibe-coding-backend-b283f-default-rtdb.asia-southeast1.firebasedatabase.app` |
+| `FIREBASE_CLIENT_EMAIL` | 서비스 계정 이메일 (프로젝트 설정 > 서비스 계정) |
+| `FIREBASE_PRIVATE_KEY` | 서비스 계정 비공개 키 — **외부에 공유 금지** |
+
+- Start Command: `npm start` (Root Directory: `backend`)
+- 환경변수를 저장하면 서버가 자동으로 재시작됩니다.
+- 무료 요금제는 일정 시간 요청이 없으면 서버가 잠들어, 첫 접속 시 30~60초 지연될 수 있습니다.
+
+### 문제 해결
+
+| 증상 | 확인할 곳 |
+|------|------|
+| 로딩 화면에서 멈춤 | Render 서버가 깨어나는 중 (1분 정도 대기) |
+| 로그인은 되는데 데이터가 안 보임 | Render **Logs**에서 `[todos GET]` / `[users/me]` 에러 확인 → `Permission denied`면 Firebase 보안 규칙 확인 |
+| 모든 요청 실패 (CORS 에러) | `FRONTEND_URL`이 실제 Vercel 도메인과 일치하는지 확인 |
+
+---
+
 ## CI/CD
 
-| 항목 | 내용 |
-|------|------|
-| 레포지토리 | github.com/johnsmile-sin/claude-todo-service |
-| 브랜치 | `main` |
-| 배포 트리거 | `main` 브랜치 push 시 자동 배포 |
-| Root Directory | `memo-app` |
-| 배포 환경 | Vercel Production |
+| 항목 | 프론트엔드 | 백엔드 |
+|------|------|------|
+| 레포지토리 | github.com/johnsmile-sin/claude-todo-service | 동일 |
+| 브랜치 | `main` | `main` |
+| Root Directory | `memo-app` | `backend` |
+| 배포 환경 | Vercel Production | Render Web Service |
+| 배포 트리거 | `main` 브랜치 push 시 자동 배포 | Render 설정에 따름 (Auto-Deploy 또는 수동 Deploy) |
 
 ### 배포 방법
 
@@ -190,21 +275,33 @@ git push origin main
 
 | 환경 | URL |
 |------|-----|
-| Production | https://memo-app-nu-eight.vercel.app |
+| 프론트엔드 (Vercel) | https://memo-app-nu-eight.vercel.app |
+| 백엔드 (Render) | https://claude-todo-service.onrender.com |
 
 ---
 
 ## 로컬 실행
 
-별도 빌드 과정 없이 정적 파일로 동작합니다.  
-로컬에서는 CORS 제한으로 ES Module import가 차단될 수 있으므로 간단한 HTTP 서버를 통해 실행하세요.
+### 1. 백엔드
 
 ```bash
-# Python
-python -m http.server 3000
-
-# Node.js (npx)
-npx serve .
+cd backend
+cp .env.example .env   # 실제 값으로 수정
+npm install
+npm run dev            # http://localhost:3000
 ```
 
-브라우저에서 `http://localhost:3000` 접속
+### 2. 프론트엔드
+
+[api.js](api.js)의 `BASE_URL`이 Render 주소로 고정되어 있으므로, 로컬 백엔드를 쓰려면 임시로 `http://localhost:3000`으로 바꿉니다. (커밋 전 원복)
+
+ES Module은 `file://`로 열면 차단되므로 HTTP 서버로 실행합니다.  
+백엔드 CORS가 `5500` 포트를 허용하므로 5500 포트를 사용하세요.
+
+```bash
+cd memo-app
+python -m http.server 5500
+# 또는 VS Code Live Server (기본 5500)
+```
+
+브라우저에서 `http://localhost:5500` 접속
