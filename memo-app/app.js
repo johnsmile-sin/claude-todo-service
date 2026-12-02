@@ -49,6 +49,14 @@ async function init() {
     // 401 응답 시 api.js가 자동으로 index.html로 리다이렉트
     if (!profile || !todoData) return;
 
+    // 서버 에러(500 등)는 { message } 객체로 오므로 빈 목록으로 숨기지 않고 표시
+    if (!Array.isArray(todoData) || profile.message) {
+      const msg = todoData.message || profile.message || '알 수 없는 응답';
+      console.error('API 에러:', { profile, todoData });
+      loadingScreen.innerHTML = `<p style="color:#fff;padding:20px;">데이터를 불러오지 못했습니다: ${escapeHtml(msg)}</p>`;
+      return;
+    }
+
     currentUser = {
       uid:   localStorage.getItem('uid') || '',
       name:  profile.name  || '',
@@ -77,8 +85,13 @@ function updateTodos(data) {
 // ── 폴링: 5초마다 할일 목록 갱신 ──
 function startPolling() {
   pollTimer = setInterval(async () => {
-    const data = await api.todos.list();
-    if (data) updateTodos(data);
+    try {
+      const data = await api.todos.list();
+      if (Array.isArray(data)) updateTodos(data);
+      else if (data) console.error('할일 목록 갱신 실패:', data);
+    } catch (err) {
+      console.error('할일 목록 갱신 실패:', err);
+    }
   }, 5000);
 }
 

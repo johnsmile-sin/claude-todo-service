@@ -16,7 +16,9 @@ async function request(path, options = {}) {
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   });
 
-  if (res.status === 401) {
+  // 로그인·회원가입 등 인증 API의 401은 "비밀번호 틀림" 같은 정상적인 실패이므로
+  // 리다이렉트하지 않고 응답 메시지를 그대로 호출부에 돌려준다
+  if (res.status === 401 && !path.startsWith('/api/auth/')) {
     clearToken();
     window.location.href = 'index.html';
     return null;
