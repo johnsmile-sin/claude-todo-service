@@ -42,6 +42,20 @@ Firebase 기반 할일 관리 웹 앱입니다.
 
 ---
 
+## 개발 언어
+
+| 언어 | 사용 위치 | 비고 |
+|------|------|------|
+| JavaScript | 프론트엔드 (`memo-app/*.js`) | 브라우저에서 실행, ES Modules (`import`/`export`), 프레임워크 없음 |
+| JavaScript (Node.js) | 백엔드 (`backend/`) | Node.js 18 이상 (내장 `fetch` 사용), CommonJS (`require`) |
+| HTML5 | 화면 구조 (`memo-app/*.html`) | 페이지 4개 |
+| CSS3 | 스타일 (`memo-app/style.css`) | 반응형 레이아웃 |
+| JSON | Firebase 보안 규칙, 데이터 형식 | API 요청·응답 형식 |
+
+> TypeScript, 빌드 도구(Webpack·Vite 등)는 사용하지 않습니다.
+
+---
+
 ## 기술 스택
 
 - **Frontend** — HTML5, CSS3, Vanilla JavaScript (ES Modules)
