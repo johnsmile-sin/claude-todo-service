@@ -23,9 +23,34 @@ app.use(express.json());
 app.use((req, _res, next) => { console.log(`${req.method} ${req.path}`); next(); });
 
 // 배포 확인용 (인증 불필요) — 스키마 버전이 바뀌면 새 서버가 떠 있는 것
-app.get('/api/health', (_req, res) => {
+// ?deep=1: 서비스 계정 키로 Google 토큰 발급이 되는지 점검 (비밀값은 내보내지 않고 통과 여부만, 10분 캐시)
+let deepCache = null;
+app.get('/api/health', async (req, res) => {
   // api: 서버 기능이 바뀔 때마다 올린다 (3 = 태그·프로젝트·반복)
-  res.json({ ok: true, schemaVersion: require('./src/lib/todo-schema').SCHEMA_VERSION, api: 3 });
+  const out = { ok: true, schemaVersion: require('./src/lib/todo-schema').SCHEMA_VERSION, api: 3 };
+  if (req.query.deep) {
+    if (!deepCache || Date.now() - deepCache.at > 10 * 60 * 1000) {
+      let adminCredential = false;
+      let reason = '';
+      try {
+        const admin = require('firebase-admin');
+        const token = await admin.app().options.credential.getAccessToken();
+        adminCredential = !!(token && token.access_token);
+      } catch (err) {
+        reason = String(err.code || err.message || 'error').slice(0, 80);
+      }
+      deepCache = {
+        at: Date.now(),
+        adminCredential,
+        adminReason: reason,
+        databaseUrl: !!process.env.FIREBASE_DATABASE_URL,
+        aiKey: !!process.env.ANTHROPIC_API_KEY,
+      };
+    }
+    const { at, ...rest } = deepCache;
+    Object.assign(out, rest);
+  }
+  res.json(out);
 });
 
 app.use('/api/auth',  authRoutes);
