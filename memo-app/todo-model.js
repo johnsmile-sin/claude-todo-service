@@ -39,10 +39,13 @@ export function matchesQuery(todo, q) {
          (todo.notes || '').toLowerCase().includes(q);
 }
 
-// 정렬: 미완료 먼저 → 중요 먼저 → 마감일 빠른 순(없으면 뒤) → 최근 생성 순
+// 상태 정렬 순위: 대기·진행 → 보류(막힌 일) → 완료
+const STATUS_RANK = { todo: 0, doing: 0, hold: 1, done: 2 };
+
+// 정렬: 상태 순위 → 중요 먼저 → 마감일 빠른 순(없으면 뒤) → 최근 생성 순
 export function compareTodos(a, b) {
-  const ad = isDone(a), bd = isDone(b);
-  if (ad !== bd) return ad ? 1 : -1;
+  const ar = STATUS_RANK[statusOf(a)], br = STATUS_RANK[statusOf(b)];
+  if (ar !== br) return ar - br;
   if (!!a.important !== !!b.important) return a.important ? -1 : 1;
   if (a.dueDate !== b.dueDate) {
     if (!a.dueDate) return 1;
@@ -69,7 +72,16 @@ export function summarize(todos) {
   return {
     undone:    live.filter(t => !isDone(t)).length,
     important: live.filter(t => t.important && !isDone(t)).length,
+    doing:     live.filter(t => statusOf(t) === 'doing').length,
+    hold:      live.filter(t => statusOf(t) === 'hold').length,
   };
+}
+
+// 목록을 진행 중(완료 아님)과 완료로 나눈다 — 정렬 순서는 유지
+export function splitByDone(list) {
+  const active = [], done = [];
+  for (const t of list) (isDone(t) ? done : active).push(t);
+  return { active, done };
 }
 
 // 마감일 배지 색상 구분

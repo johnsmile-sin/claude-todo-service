@@ -3,7 +3,10 @@
 
 import { api, clearToken } from './api.js';
 import { todayKey, formatDueLabel } from './date-utils.js';
-import { selectVisible, summarize, dueBadgeClass, displayTitle, firstLine, isDone } from './todo-model.js';
+import {
+  selectVisible, summarize, dueBadgeClass, displayTitle, firstLine, isDone,
+  statusOf, splitByDone, STATUS_LABELS,
+} from './todo-model.js';
 import * as store from './store.js';
 import { showToast } from './toast.js';
 
@@ -16,6 +19,7 @@ let session     = null;  // 편집 중인 할일 { id: string|null, creating: Pr
 let pendingDeleteId = null;
 let pollTimer   = null;
 let filterMode  = 'all'; // todo-model.js FILTERS의 키
+let doneCollapsed = localStorage.getItem('doneCollapsed') !== 'false'; // 완료됨 섹션 접힘 (기본: 접힘)
 
 // ── DOM ──
 const loadingScreen = document.getElementById('loadingScreen');
@@ -37,6 +41,9 @@ const deleteModal   = document.getElementById('deleteModal');
 const userBadge     = document.getElementById('userBadge');
 const btnImportant  = document.getElementById('btnImportant');
 const btnImportantMb = document.getElementById('btnImportantMobile');
+const statusGroup   = document.getElementById('statusGroup');
+const statusHint    = document.getElementById('statusHint');
+const statusBtns    = [...statusGroup.querySelectorAll('.status-btn')];
 
 const showError = (msg) => showToast(msg, { type: 'error' });
 store.setErrorHandler(showError);
@@ -139,6 +146,7 @@ document.getElementById('btnDelete').addEventListener('click', onDeleteClick);
 document.getElementById('btnDeleteMobile').addEventListener('click', onDeleteClick);
 btnImportant.addEventListener('click', () => toggleImportant(currentId));
 btnImportantMb.addEventListener('click', () => toggleImportant(currentId));
+statusBtns.forEach(btn => btn.addEventListener('click', () => setStatus(currentId, btn.dataset.status)));
 document.getElementById('btnBack').addEventListener('click', goBackToList);
 document.getElementById('btnConfirm').addEventListener('click', confirmDelete);
 document.getElementById('btnCancel').addEventListener('click', closeDeleteModal);
@@ -279,6 +287,7 @@ function createTodo() {
   lastModified.textContent = '새 할일';
   setSaveStatus('');
   updateImportantButtons(false);
+  updateStatusControl(null);
 
   renderList();
   showEditor();
@@ -303,6 +312,7 @@ function openTodo(id) {
   dateInput.value    = todo.dueDate || '';
   updateFooter(todo);
   updateImportantButtons(!!todo.important);
+  updateStatusControl(todo);
 
   renderList();
   showEditor();
@@ -371,10 +381,44 @@ function updateImportantButtons(isImportant) {
   btnImportantMb.classList.toggle('active', isImportant);
 }
 
+// ── 상태 단계 ──
+// 편집 화면의 상태 버튼. 아직 서버에 없는 새 할일(todo=null)은 선택 불가
+function updateStatusControl(todo) {
+  const current = todo ? statusOf(todo) : null;
+  statusBtns.forEach(btn => {
+    const on = btn.dataset.status === current;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+    btn.disabled = !todo;
+  });
+  statusHint.classList.toggle('hidden', !!todo);
+}
+
+async function setStatus(id, status) {
+  const todo = id && store.getTodo(id);
+  if (!todo || statusOf(todo) === status) return;
+  const prev = statusOf(todo);
+  const ok = await store.mutate(id, { status }, { undoLabel: '상태 변경' });
+  if (ok && status === 'done') announceDone(id, prev);
+}
+
+// 목록 체크박스: 완료 ↔ 대기
 function toggleDone(id) {
   const todo = store.getTodo(id);
   if (!todo) return;
-  store.mutate(id, { status: isDone(todo) ? 'todo' : 'done' });
+  if (isDone(todo)) {
+    store.mutate(id, { status: 'todo' });
+  } else {
+    setStatus(id, 'done');
+  }
+}
+
+// 완료하면 '완료됨' 섹션으로 옮겨져 사라진 것처럼 보이므로, 되돌리기를 함께 안내
+function announceDone(id, prevStatus) {
+  showToast('완료로 표시했어요', {
+    actionLabel: '되돌리기',
+    onAction: () => store.mutate(id, { status: prevStatus }),
+  });
 }
 
 // ── 삭제 ──
@@ -441,59 +485,104 @@ function renderList() {
   const today   = todayKey();
   const all     = store.getTodos();
   const visible = selectVisible(all, { query, filter: filterMode, today });
-  const { important } = summarize(all);
+  const { active, done } = splitByDone(visible);
+  const sum = summarize(all);
 
-  const undoneCount    = visible.filter(t => !isDone(t)).length;
-  const importantBadge = important > 0 ? ` · ⭐ ${important}개` : '';
-  todoCount.textContent = `${undoneCount}개 남음 / 전체 ${visible.length}개${importantBadge}`;
+  const parts = [`${active.length}개 남음`];
+  if (sum.doing > 0)     parts.push(`진행 ${sum.doing}`);
+  if (sum.hold > 0)      parts.push(`보류 ${sum.hold}`);
+  if (sum.important > 0) parts.push(`⭐ ${sum.important}`);
+  todoCount.textContent = parts.join(' · ');
   todoList.innerHTML = '';
 
+  // 열려 있는 할일의 상태 버튼도 최신 값으로 (다른 기기에서 바뀐 경우 등)
+  if (currentId) {
+    const cur = store.getTodo(currentId);
+    if (cur) updateStatusControl(cur);
+  }
+
   if (visible.length === 0) {
-    const li = document.createElement('li');
-    li.style.cssText = 'padding:24px 18px;text-align:center;color:#fff;font-size:13px;';
-    li.textContent = q ? '검색 결과가 없습니다' : '할일이 없습니다';
-    todoList.appendChild(li);
+    todoList.appendChild(emptyItem(q ? '검색 결과가 없습니다' : '할일이 없습니다'));
     return;
   }
 
-  visible.forEach(todo => {
-    const done = isDone(todo);
-    const li = document.createElement('li');
-    li.className = 'todo-item'
-      + (todo.id === currentId ? ' active'    : '')
-      + (done                  ? ' done'      : '')
-      + (todo.important        ? ' important' : '');
-    li.dataset.id = todo.id;
+  if (active.length === 0) {
+    todoList.appendChild(emptyItem(q ? '진행 중인 검색 결과가 없습니다' : '남은 할일이 없어요 🎉'));
+  }
+  active.forEach(todo => todoList.appendChild(todoItem(todo, { q, today })));
 
-    const title    = displayTitle(todo);
-    const dueBadge = todo.dueDate
-      ? `<span class="due-badge ${dueBadgeClass(todo, today)}">${formatDueLabel(todo.dueDate, today)}</span>`
-      : '';
-    // 작성자 표시는 개인용 앱에서 의미가 없어 숨김 (authorName/authorId 데이터는 3차 담당자 기능을 위해 유지)
-    const starTag = todo.important ? `<span class="todo-item-star">⭐</span>` : '';
-
-    li.innerHTML = `
-      <div class="todo-check-wrap">
-        <input type="checkbox" class="todo-checkbox" ${done ? 'checked' : ''} aria-label="완료 표시">
-      </div>
-      <div class="todo-item-content">
-        <div class="todo-item-title">${q ? highlight(title, q) : escapeHtml(title)}</div>
-        <div class="todo-item-meta">${dueBadge}</div>
-      </div>
-      ${starTag}
-    `;
-
-    li.querySelector('.todo-checkbox').addEventListener('change', (e) => {
-      e.stopPropagation();
-      toggleDone(todo.id);
+  if (done.length > 0) {
+    // 검색 중에는 완료 항목도 바로 보이게 펼친다
+    const collapsed = doneCollapsed && !q;
+    const header = document.createElement('li');
+    header.className = 'done-section';
+    header.innerHTML = `
+      <button type="button" class="done-toggle" aria-expanded="${!collapsed}">
+        <span class="done-caret">${collapsed ? '▸' : '▾'}</span> 완료됨 ${done.length}개
+      </button>`;
+    header.querySelector('button').addEventListener('click', () => {
+      doneCollapsed = !doneCollapsed;
+      localStorage.setItem('doneCollapsed', String(doneCollapsed));
+      renderList();
     });
-    li.addEventListener('click', (e) => {
-      if (e.target.classList.contains('todo-checkbox')) return;
-      openTodo(todo.id);
-    });
+    todoList.appendChild(header);
 
-    todoList.appendChild(li);
+    // 열려 있는 할일이 완료 목록에 있으면 접혀 있어도 그 항목은 보여준다
+    done.forEach(todo => {
+      if (!collapsed || todo.id === currentId) todoList.appendChild(todoItem(todo, { q, today }));
+    });
+  }
+}
+
+function emptyItem(text) {
+  const li = document.createElement('li');
+  li.className = 'todo-empty';
+  li.textContent = text;
+  return li;
+}
+
+function todoItem(todo, { q, today }) {
+  const done   = isDone(todo);
+  const status = statusOf(todo);
+  const li = document.createElement('li');
+  li.className = 'todo-item'
+    + (todo.id === currentId ? ' active'    : '')
+    + (done                  ? ' done'      : '')
+    + (status === 'hold'     ? ' hold'      : '')
+    + (todo.important        ? ' important' : '');
+  li.dataset.id = todo.id;
+
+  const title    = displayTitle(todo);
+  // 대기(기본)·완료(체크박스로 표시)는 배지 생략, 진행·보류만 표시
+  const statusBadge = (status === 'doing' || status === 'hold')
+    ? `<span class="status-badge status-${status}">${STATUS_LABELS[status]}</span>`
+    : '';
+  const dueBadge = todo.dueDate
+    ? `<span class="due-badge ${dueBadgeClass(todo, today)}">${formatDueLabel(todo.dueDate, today)}</span>`
+    : '';
+  // 작성자 표시는 개인용 앱에서 의미가 없어 숨김 (authorName/authorId 데이터는 3차 담당자 기능을 위해 유지)
+  const starTag = todo.important ? `<span class="todo-item-star">⭐</span>` : '';
+
+  li.innerHTML = `
+    <div class="todo-check-wrap">
+      <input type="checkbox" class="todo-checkbox" ${done ? 'checked' : ''} aria-label="완료 표시">
+    </div>
+    <div class="todo-item-content">
+      <div class="todo-item-title">${q ? highlight(title, q) : escapeHtml(title)}</div>
+      <div class="todo-item-meta">${statusBadge}${dueBadge}</div>
+    </div>
+    ${starTag}
+  `;
+
+  li.querySelector('.todo-checkbox').addEventListener('change', (e) => {
+    e.stopPropagation();
+    toggleDone(todo.id);
   });
+  li.addEventListener('click', (e) => {
+    if (e.target.classList.contains('todo-checkbox')) return;
+    openTodo(todo.id);
+  });
+  return li;
 }
 
 // ── 헬퍼 함수 ──

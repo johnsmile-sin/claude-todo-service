@@ -73,6 +73,16 @@
           <div class="mobile-title-wrap hidden-desktop">
             <input type="text" class="title-input" id="titleInputMobile" placeholder="할일을 입력하세요..." aria-label="제목">
           </div>
+          <div class="status-wrap">
+            <span class="date-label" id="statusLabel">상태</span>
+            <div class="status-group" id="statusGroup" role="group" aria-labelledby="statusLabel">
+              <button type="button" class="status-btn" data-status="todo"  aria-pressed="false">대기</button>
+              <button type="button" class="status-btn" data-status="doing" aria-pressed="false">진행</button>
+              <button type="button" class="status-btn" data-status="hold"  aria-pressed="false">보류</button>
+              <button type="button" class="status-btn" data-status="done"  aria-pressed="false">완료</button>
+            </div>
+            <span class="status-hint hidden" id="statusHint">제목을 입력하면 선택할 수 있어요</span>
+          </div>
           <div class="date-wrap">
             <label class="date-label" for="dateInput">📅 일정</label>
             <input type="date" class="date-input" id="dateInput">

@@ -6,7 +6,7 @@ import {
   toDateKey, todayKey, addDays, diffDays, weekRange, isInRange, dueInfo, formatDueLabel,
 } from '../memo-app/date-utils.js';
 import {
-  statusOf, isDone, selectVisible, summarize, compareTodos, dueBadgeClass, firstLine, displayTitle,
+  statusOf, isDone, selectVisible, summarize, compareTodos, dueBadgeClass, firstLine, displayTitle, splitByDone,
 } from '../memo-app/todo-model.js';
 
 // ── 날짜 도구 (C2) ──
@@ -93,13 +93,32 @@ test('정렬: 미완료 → 중요 → 마감일 빠른 순 → 최근 생성', 
   assert.deepEqual([...list].sort(compareTodos).map(t => t.id), ['star', 'soon', 'late', 'new', 'old', 'done']);
 });
 
-test('요약: 휴지통·완료 제외 중요 개수', () => {
+test('요약: 휴지통·완료 제외 중요 개수, 진행·보류 개수', () => {
   const list = [
     T({ id: 'a', important: true }),
     T({ id: 'b', important: true, status: 'done' }),
     T({ id: 'c', important: true, deletedAt: '2026-12-01T00:00:00Z' }),
+    T({ id: 'd', status: 'doing' }),
+    T({ id: 'e', status: 'hold' }),
   ];
-  assert.deepEqual(summarize(list), { undone: 1, important: 1 });
+  assert.deepEqual(summarize(list), { undone: 3, important: 1, doing: 1, hold: 1 });
+});
+
+test('정렬: 보류는 대기·진행 아래, 완료 위', () => {
+  const list = [
+    T({ id: 'done', status: 'done' }),
+    T({ id: 'hold', status: 'hold', important: true }),
+    T({ id: 'todo', status: 'todo' }),
+    T({ id: 'doing', status: 'doing', createdAt: '2026-11-01T00:00:00Z' }),
+  ];
+  assert.deepEqual([...list].sort(compareTodos).map(t => t.id), ['todo', 'doing', 'hold', 'done']);
+});
+
+test('완료 섹션 분리: 순서 유지', () => {
+  const list = [T({ id: 'a' }), T({ id: 'b', status: 'done' }), T({ id: 'c', status: 'hold' })];
+  const { active, done } = splitByDone(list);
+  assert.deepEqual(active.map(t => t.id), ['a', 'c']);
+  assert.deepEqual(done.map(t => t.id), ['b']);
 });
 
 test('마감 배지 색상', () => {

@@ -611,6 +611,86 @@ body {
 }
 .btn-delete:hover { background: #c62828; color: #fff; border-color: #c62828; }
 
+/* ───── 상태 단계 (편집 화면) ───── */
+.status-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 24px;
+  border-bottom: 1px solid #ebebeb;
+}
+.status-group {
+  display: inline-flex;
+  background: #f2f2f5;
+  border-radius: 20px;
+  padding: 3px;
+  gap: 2px;
+}
+.status-btn {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 16px;
+  background: transparent;
+  color: #595959;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.status-btn:hover:not(:disabled) { background: #e6e6ec; }
+.status-btn:disabled { cursor: not-allowed; opacity: 0.5; }
+.status-btn:focus-visible { outline: 2px solid #7e22ce; outline-offset: 1px; }
+.status-btn.active[data-status="todo"]  { background: #fff; color: #333; box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
+.status-btn.active[data-status="doing"] { background: #1d4ed8; color: #fff; }
+.status-btn.active[data-status="hold"]  { background: #b45309; color: #fff; }
+.status-btn.active[data-status="done"]  { background: #1b5e20; color: #fff; }
+.status-hint { font-size: 12px; color: #767676; }
+
+/* ───── 상태 배지 (목록 카드) ───── */
+.status-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+.status-badge.status-doing { background: #dbeafe; color: #1d4ed8; }
+.status-badge.status-hold  { background: #fef3c7; color: #92400e; }
+
+/* 보류 카드: 왼쪽 띠로 '막힌 일' 구분 */
+.todo-item.hold { box-shadow: inset 4px 0 0 #d97706, 0 2px 12px rgba(0,0,0,0.08); }
+
+/* ───── 완료됨 섹션 ───── */
+.done-section { list-style: none; margin-top: 6px; }
+.done-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 6px;
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.done-toggle:hover { text-decoration: underline; }
+.done-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 6px; }
+.done-caret { width: 12px; display: inline-block; }
+
+.todo-empty {
+  list-style: none;
+  padding: 24px 18px;
+  text-align: center;
+  color: #fff;
+  font-size: 13px;
+}
+
 /* ───── 일정 입력 ───── */
 .date-wrap {
   display: flex;
@@ -849,6 +929,8 @@ mark.highlight { background: #ffe066; border-radius: 3px; color: #333; padding: 
   .editor-empty p { font-size: 14px; }
   .todo-item { padding: 12px 14px; }
   .date-wrap { padding: 12px 16px; }
+  .status-wrap { padding: 12px 16px; gap: 8px; }
+  .status-btn { padding: 7px 12px; }
   .modal-box { padding: 28px 24px; min-width: 260px; }
 
   .auth-card { padding: 32px 24px; }
