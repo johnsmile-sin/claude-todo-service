@@ -14,6 +14,7 @@ import * as store from './store.js';
 import { showToast } from './toast.js';
 import * as subtasks from './subtask-editor.js';
 import * as classify from './classify-editor.js';
+import * as report from './report-view.js';
 
 // ── 화면 상태 ──
 let currentId   = null;
@@ -60,6 +61,7 @@ store.setErrorHandler(showError);
 store.subscribe(() => renderList());
 subtasks.init({ notesGetter: () => bodyInput.value });
 classify.init();
+report.init();
 store.setSpawnHandler((next) => {
   showToast(`🔁 다음 회차를 만들었어요 · ${formatDateShort(next.dueDate)}`);
 });

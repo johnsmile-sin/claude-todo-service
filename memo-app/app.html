@@ -28,6 +28,7 @@
         <h1 class="logo">MY TODO</h1>
         <div class="user-bar">
           <span class="user-badge" id="userBadge"></span>
+          <button class="btn-logout" id="btnReport" aria-haspopup="dialog">📊 리포트</button>
           <button class="btn-logout" id="btnLogout">로그아웃</button>
         </div>
       </div>
@@ -139,6 +140,17 @@
 
     <!-- 모바일 하단 고정 새 할일 버튼 -->
     <button class="fab-new hidden-desktop" id="btnNewFab" aria-label="새 할일">+</button>
+  </div>
+
+  <!-- 주간 리포트 -->
+  <div class="modal-overlay hidden" id="reportModal" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
+    <div class="report-box">
+      <div class="report-head">
+        <h2 id="reportTitle">📊 주간 리포트</h2>
+        <button type="button" class="btn-close-drawer report-close" id="btnReportClose" aria-label="리포트 닫기">✕</button>
+      </div>
+      <div id="reportBody"></div>
+    </div>
   </div>
 
   <!-- 편집 화면 '⋯' 메뉴 (데스크탑·모바일 버튼이 공유) -->
