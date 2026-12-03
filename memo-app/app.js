@@ -2,7 +2,7 @@
 // 데이터 계산: todo-model.js / 날짜: date-utils.js / 상태·저장: store.js / 알림: toast.js
 
 import { api, clearToken } from './api.js';
-import { todayKey, formatDueLabel, formatDday, formatDateShort } from './date-utils.js';
+import { todayKey, toDateKey, formatDueLabel, formatDday, formatDateShort } from './date-utils.js';
 import {
   selectVisible, summarize, dueBadgeClass, displayTitle, firstLine, isDone,
   statusOf, splitByDone, STATUS_LABELS, countOverdue,
@@ -647,7 +647,10 @@ function onEditorChange() {
     const ok = await flushSave();
     if (s && session === s) {
       setSaveStatus(ok ? '저장됨' : '저장 실패');
-      if (ok) lastModified.textContent = '방금 전';
+      if (ok) {
+        const saved = s.id && store.getTodo(s.id);
+        lastModified.textContent = saved ? footerDates(saved) : '수정 방금 전';
+      }
       setTimeout(() => { if (session === s) setSaveStatus(''); }, ok ? 1500 : 4000);
     }
   }, 400);
@@ -675,7 +678,21 @@ function setSaveStatus(text) {
 
 function updateFooter(todo) {
   charCount.textContent    = `${(todo.notes || '').length}자`;
-  lastModified.textContent = formatRelative(todo.updatedAt);
+  lastModified.textContent = footerDates(todo);
+}
+
+// 편집 화면 하단: '등록 12월 3일 (수) · 수정 1일 전' (올해가 아니면 연도 포함)
+function footerDates(todo) {
+  const parts = [];
+  const created = todo.createdAt ? new Date(todo.createdAt) : null;
+  if (created && !Number.isNaN(created.getTime())) {
+    const label = formatDateShort(toDateKey(created));
+    const year  = created.getFullYear() !== new Date().getFullYear() ? `${created.getFullYear()}년 ` : '';
+    parts.push(`등록 ${year}${label}`);
+  }
+  const edited = formatRelative(todo.updatedAt);
+  if (edited) parts.push(`수정 ${edited}`);
+  return parts.join(' · ');
 }
 
 // ════════════════════════════════════════
