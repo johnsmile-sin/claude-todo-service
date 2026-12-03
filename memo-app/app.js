@@ -276,6 +276,16 @@ let viewMode = localStorage.getItem('viewMode') === 'board' ? 'board' : 'list';
 const viewBtns = [...document.querySelectorAll('.view-btn')];
 viewBtns.forEach(btn => btn.addEventListener('click', () => setView(btn.dataset.view)));
 document.getElementById('btnCloseDrawer').addEventListener('click', goBackToList);
+
+// 보드 보기(데스크탑): 서랍 바깥을 누르면 서랍을 닫는다
+// (다른 카드를 누른 경우는 그 카드가 열리므로 제외, 메뉴·확인 창·알림 위 클릭도 제외)
+document.addEventListener('click', (e) => {
+  if (viewMode !== 'board' || isMobile() || !mainApp.classList.contains('editor-open')) return;
+  const t = e.target;
+  if (!(t instanceof Element) || !t.isConnected) return;
+  if (t.closest('.editor, .todo-item, .menu, .modal-overlay, .toast-container, .header, .fab-new')) return;
+  goBackToList();
+});
 applyViewMode();
 
 function setView(mode) {
