@@ -52,6 +52,9 @@ export function attach(todo) {
   render();
 }
 
+// 보낸 저장이 모두 끝날 때까지 (공간 전환 전)
+export function idle() { flush(); return chain; }
+
 // 다른 할일로 이동하기 전: 대기 중인 저장을 바로 보낸다
 export function flush() {
   if (!pending) return;

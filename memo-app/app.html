@@ -54,6 +54,9 @@
 
     <main class="main">
       <aside class="sidebar" id="sidebar">
+        <!-- 공간 전환: 내 할일 / 팀 (3차) -->
+        <label class="sr-only" for="spaceSelect">공간</label>
+        <select class="space-select" id="spaceSelect"></select>
         <!-- 필터 탭은 app.js가 todo-model.js의 FILTERS로 그린다 -->
         <div class="filter-tabs" id="filterTabs" role="group" aria-label="목록 필터"></div>
         <!-- 프로젝트·태그로 묶어 보기 (프로젝트나 태그가 하나라도 있을 때만 표시) -->
@@ -97,6 +100,10 @@
             <span class="status-hint hidden" id="statusHint">제목을 입력하면 선택할 수 있어요</span>
           </div>
           <div class="classify-wrap" id="classifyWrap">
+            <div class="classify-field hidden" id="assigneeField">
+              <label class="date-label" for="assigneeSelect">🙋 담당자</label>
+              <select class="assignee-select" id="assigneeSelect"></select>
+            </div>
             <div class="classify-field">
               <label class="date-label" for="projectInput">📁 프로젝트</label>
               <input type="text" class="project-input" id="projectInput" list="projectOptions" maxlength="30" placeholder="없음" autocomplete="off">
@@ -141,6 +148,17 @@
 
     <!-- 모바일 하단 고정 새 할일 버튼 -->
     <button class="fab-new hidden-desktop" id="btnNewFab" aria-label="새 할일">+</button>
+  </div>
+
+  <!-- 팀 관리 (3차) — 확인 창보다 아래에 두지 않도록 위쪽에 배치 -->
+  <div class="modal-overlay hidden" id="teamModal" role="dialog" aria-modal="true" aria-labelledby="teamTitle">
+    <div class="report-box team-box">
+      <div class="report-head">
+        <h2 id="teamTitle">👥 팀 관리</h2>
+        <button type="button" class="report-close" id="btnTeamClose" aria-label="팀 관리 닫기">✕</button>
+      </div>
+      <div id="teamBody"></div>
+    </div>
   </div>
 
   <!-- 주간 리포트 -->

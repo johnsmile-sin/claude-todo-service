@@ -27,6 +27,11 @@ async function request(path, options = {}) {
   return res.json();
 }
 
+// 할일 API가 향하는 공간: null = 내 할일(/api/todos), 팀 ID = 팀 할일(/api/teams/:id/todos)
+let spaceTeamId = null;
+export function setSpace(teamId) { spaceTeamId = teamId || null; }
+const todosBase = () => (spaceTeamId ? `/api/teams/${spaceTeamId}/todos` : '/api/todos');
+
 export const api = {
   auth: {
     login:          (email, password)            => request('/api/auth/login',           { method: 'POST', body: { email, password } }),
@@ -38,9 +43,17 @@ export const api = {
     me: () => request('/api/users/me'),
   },
   todos: {
-    list:   ()            => request('/api/todos'),
-    create: (authorName)  => request('/api/todos',        { method: 'POST',   body: { authorName } }),
-    update: (id, updates) => request(`/api/todos/${id}`,  { method: 'PATCH',  body: updates }),
-    delete: (id)          => request(`/api/todos/${id}`,  { method: 'DELETE' }),
+    list:   ()            => request(todosBase()),
+    create: (authorName)  => request(todosBase(),             { method: 'POST',   body: { authorName } }),
+    update: (id, updates) => request(`${todosBase()}/${id}`,  { method: 'PATCH',  body: updates }),
+    delete: (id)          => request(`${todosBase()}/${id}`,  { method: 'DELETE' }),
+  },
+  teams: {
+    list:         ()              => request('/api/teams'),
+    create:       (name)          => request('/api/teams',                          { method: 'POST',   body: { name } }),
+    rename:       (id, name)      => request(`/api/teams/${id}`,                    { method: 'PATCH',  body: { name } }),
+    remove:       (id)            => request(`/api/teams/${id}`,                    { method: 'DELETE' }),
+    addMember:    (id, email)     => request(`/api/teams/${id}/members`,            { method: 'POST',   body: { email } }),
+    removeMember: (id, uid)       => request(`/api/teams/${id}/members/${uid}`,     { method: 'DELETE' }),
   },
 };

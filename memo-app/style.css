@@ -1052,6 +1052,137 @@ body {
 }
 .scope-tag:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
+/* ───── 팀 공간·담당자 (3차) ───── */
+.space-select {
+  width: 100%;
+  padding: 9px 14px;
+  background: rgba(0,0,0,0.22);
+  border: 1.5px solid rgba(255,255,255,0.45);
+  border-radius: 14px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+  flex-shrink: 0;
+}
+.space-select.team { background: #fff; color: #1d4ed8; border-color: #fff; }
+.space-select option { color: #333; background: #fff; font-weight: 600; }
+.space-select:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.app.board-mode .space-select { width: auto; min-width: 220px; }
+
+.assignee-select {
+  padding: 6px 10px;
+  border: 1.5px solid #e0e0e0;
+  border-radius: 16px;
+  background: #fafafa;
+  font-size: 13px;
+  font-family: inherit;
+  color: #333;
+  cursor: pointer;
+  outline: none;
+  max-width: 180px;
+}
+.assignee-select:focus { border-color: #e06ff7; }
+.assignee-select:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 13px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.avatar.sm { width: 18px; height: 18px; font-size: 10px; margin-right: 4px; }
+.card-assignee {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-radius: 10px;
+  padding: 1px 8px 1px 1px;
+}
+.card-assignee.me { background: #1d4ed8; color: #fff; }
+.card-assignee.me .avatar { background: #fff; color: #1d4ed8; }
+
+/* 팀 관리 창 */
+.team-box { width: min(620px, calc(100vw - 32px)); }
+.team-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 16px; }
+.team-tab {
+  padding: 6px 14px;
+  border-radius: 16px;
+  border: 1.5px solid #e0e0e6;
+  background: #f7f7fa;
+  color: #333;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+.team-tab.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.team-tab:focus-visible { outline: 2px solid #7e22ce; outline-offset: 2px; }
+.team-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.team-detail h3, .team-create h3 { font-size: 17px; font-weight: 800; color: #1a1a2e; }
+.team-detail h4 { font-size: 13px; font-weight: 700; color: #595959; margin: 14px 0 6px; }
+.team-current { font-size: 12px; font-weight: 700; color: #1d4ed8; }
+.team-help { font-size: 13px; color: #595959; line-height: 1.6; margin: 6px 0 12px; }
+.member-list { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.member { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: 10px; }
+.member:hover { background: #f7f7fa; }
+.member-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.member-name { font-size: 14px; font-weight: 700; color: #1a1a2e; }
+.member-name small { font-weight: 500; color: #595959; }
+.member-email { font-size: 12px; color: #595959; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.role-badge { font-size: 11px; font-weight: 700; color: #92400e; background: #fef3c7; border-radius: 8px; padding: 1px 6px; }
+.btn-member-remove {
+  padding: 5px 10px;
+  border-radius: 12px;
+  border: 1.5px solid #f5b8b8;
+  background: #fff0f0;
+  color: #b3261e;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+.team-form { display: flex; gap: 8px; margin-top: 12px; }
+.team-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1.5px solid #e0e0e0;
+  border-radius: 14px;
+  font-size: 14px;
+  font-family: inherit;
+  outline: none;
+}
+.team-form input:focus { border-color: #1d4ed8; }
+.team-form input::placeholder { color: #767676; }
+.btn-primary {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 14px;
+  background: #1d4ed8;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-primary:hover { background: #1e40af; }
+.btn-primary:focus-visible { outline: 2px solid #7e22ce; outline-offset: 2px; }
+.team-danger { display: flex; justify-content: flex-end; gap: 14px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #ececf1; }
+.btn-link.danger { color: #b3261e; margin-left: 0; }
+
 /* ───── 주간 리포트 ───── */
 .report-box {
   background: #fff;

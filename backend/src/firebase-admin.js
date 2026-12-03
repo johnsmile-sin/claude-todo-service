@@ -47,4 +47,18 @@ async function dbRequest(method, path, body, idToken) {
   return res.json();
 }
 
-module.exports = { auth, dbRequest };
+// 서비스 계정 권한으로 DB 호출 (보안 규칙을 거치지 않음)
+// 팀 공간처럼 여러 사용자가 함께 쓰는 데이터 전용 — 호출하는 쪽에서 반드시 팀원 여부를 먼저 확인할 것
+async function adminDb(method, path, body) {
+  const ref = admin.database().ref(path);
+  switch (method) {
+    case 'GET':    return (await ref.once('value')).val();
+    case 'POST':   { const r = ref.push(); await r.set(body); return { name: r.key }; }
+    case 'PUT':    await ref.set(body); return body;
+    case 'PATCH':  await ref.update(body); return body;  // 'a/b' 형태의 여러 경로 동시 수정 지원
+    case 'DELETE': await ref.remove(); return null;
+    default: throw new Error(`unsupported method ${method}`);
+  }
+}
+
+module.exports = { admin, auth, dbRequest, adminDb };

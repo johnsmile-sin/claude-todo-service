@@ -9,6 +9,7 @@ import {
   FILTERS, FILTER_LABELS, FILTER_EMPTY, filterCounts, progressOf, trashDaysLeft,
   tagsOf, allProjects, allTags, NO_PROJECT,
   RECURRENCE_OPTIONS, recurrenceKey, recurrenceLabel,
+  TEAM_ONLY_FILTERS, initialOf,
 } from './todo-model.js';
 import * as store from './store.js';
 import { showToast } from './toast.js';
@@ -16,6 +17,7 @@ import * as subtasks from './subtask-editor.js';
 import * as classify from './classify-editor.js';
 import * as report from './report-view.js';
 import * as reminders from './reminders.js';
+import * as teamView from './team-view.js';
 
 // ── 화면 상태 ──
 let currentId   = null;
@@ -69,6 +71,8 @@ reminders.init({
     if (filterMode === 'trash') setFilter('all');
     openTodo(id);
   },
+  // 팀 공간에서는 나에게 배정된 할일만 알린다
+  include: (t) => !teamView.isTeamSpace() || t.assigneeId === myUid(),
 });
 store.setSpawnHandler((next) => {
   showToast(`🔁 다음 회차를 만들었어요 · ${formatDateShort(next.dueDate)}`);
@@ -95,6 +99,69 @@ recurrenceSelect.addEventListener('change', async () => {
   if (ok && patch.recurrence) showToast(`🔁 ${opt.label} 반복 — 완료하면 다음 회차가 자동으로 생겨요`);
 });
 
+// ════════════════════════════════════════
+//  팀 공간·담당자 (3차-1)
+// ════════════════════════════════════════
+let spaceVersion = 0;
+const myUid = () => localStorage.getItem('uid') || '';
+const assigneeField  = document.getElementById('assigneeField');
+const assigneeSelect = document.getElementById('assigneeSelect');
+
+assigneeSelect.addEventListener('change', () => {
+  if (!currentId) return;
+  store.mutate(currentId, { assigneeId: assigneeSelect.value || null }, { undoLabel: '담당자 변경' });
+});
+
+function updateAssigneeControl(todo) {
+  const team = teamView.currentTeam();
+  assigneeField.classList.toggle('hidden', !team);
+  if (!team) return;
+  const opts = team.members.map(m => `<option value="${escapeHtml(m.uid)}">${escapeHtml(m.name || m.email)}${m.uid === myUid() ? ' (나)' : ''}</option>`);
+  // 팀을 나간 사람이 담당자로 남아 있으면 이름을 그대로 보여 준다
+  if (todo && todo.assigneeId && !team.members.some(m => m.uid === todo.assigneeId)) {
+    opts.push(`<option value="${escapeHtml(todo.assigneeId)}">${escapeHtml(todo.assigneeName || '나간 팀원')} (나간 팀원)</option>`);
+  }
+  assigneeSelect.innerHTML = `<option value="">미지정</option>${opts.join('')}`;
+  assigneeSelect.value = (todo && todo.assigneeId) || '';
+  assigneeSelect.disabled = !todo;
+}
+
+// 공간 표시: 팀 공간이면 '내 담당' 탭을 보이고, 개인 공간이면 숨긴다
+function applySpaceUi() {
+  const team = teamView.isTeamSpace();
+  if (!team && TEAM_ONLY_FILTERS.includes(filterMode)) filterMode = 'all';
+  mainApp.classList.toggle('team-space', team);
+  updateAssigneeControl(currentId ? store.getTodo(currentId) : null);
+}
+
+// 공간을 바꾸기 직전: 열려 있던 편집과 진행 중인 저장을 '이전 공간'에서 모두 마친다
+// (api의 공간이 바뀐 뒤에 저장이 나가면 다른 공간에 기록될 수 있으므로)
+async function beforeSpaceChange() {
+  await subtasks.idle();
+  await leaveSession();
+  await store.whenIdle();
+  closeEditor();
+  mainApp.classList.remove('editor-open');
+  spaceVersion++; // 이전 공간으로 나간 5초 갱신 응답은 버린다
+}
+
+async function onSpaceChange(team, { membersOnly = false } = {}) {
+  if (membersOnly) { applySpaceUi(); renderList(); return; }
+  const version = spaceVersion;
+  store.replaceFromServer([]);
+  applySpaceUi();
+  todoCount.textContent = '불러오는 중…';
+
+  const data = await api.todos.list();
+  if (version !== spaceVersion) return;
+  if (!Array.isArray(data)) {
+    showError(data?.message || '할일을 불러오지 못했어요');
+    return;
+  }
+  store.replaceFromServer(data);
+  showToast(team ? `👥 ${team.name} 공간` : '👤 내 할일');
+}
+
 function updateRecurrenceControl(todo) {
   recurrenceSelect.disabled = !todo;
   const key = todo ? recurrenceKey(todo.recurrence) : '';
@@ -116,10 +183,11 @@ async function init() {
   }
 
   try {
-    const [profile, todoData] = await Promise.all([
-      api.users.me(),
-      api.todos.list(),
-    ]);
+    // 팀 목록을 먼저 읽어 기억된 공간(내 할일/팀)을 정한 뒤 그 공간의 할일을 불러온다
+    teamView.init({ uid: localStorage.getItem('uid') || '', beforeSpaceChange, onSpaceChange, confirm: openModal });
+    const [profile] = await Promise.all([api.users.me(), teamView.load()]);
+    if (!profile) return; // 401 → api.js가 로그인 화면으로
+    const todoData = await api.todos.list();
 
     // 401 응답 시 api.js가 자동으로 index.html로 리다이렉트
     if (!profile || !todoData) return;
@@ -143,6 +211,7 @@ async function init() {
     loadingScreen.classList.add('hidden');
     mainApp.classList.remove('hidden');
 
+    applySpaceUi();
     store.replaceFromServer(todoData);
     startPolling();
     reminders.start();
@@ -156,8 +225,11 @@ async function init() {
 // 편집 중(저장 대기)인 할일은 로컬 값을 유지한다 (store.replaceFromServer)
 function startPolling() {
   pollTimer = setInterval(async () => {
+    const version = spaceVersion;
     try {
       const data = await api.todos.list();
+      // 응답이 오는 사이 공간을 바꿨으면 예전 공간의 목록은 버린다
+      if (version !== spaceVersion) return;
       if (Array.isArray(data)) {
         const keepLocal = new Set();
         if (pendingSave && pendingSave.s.id) keepLocal.add(pendingSave.s.id);
@@ -280,8 +352,11 @@ function renderScopeBar() {
 
 // 탭 이름 + 개수 갱신 (renderList에서 호출)
 function renderFilterTabs(today) {
-  const counts = filterCounts(store.getTodos(), today, scope);
+  const counts = filterCounts(store.getTodos(), today, scope, myUid());
+  const team = teamView.isTeamSpace();
   for (const [key, btn] of Object.entries(filterBtns)) {
+    // '내 담당'은 팀 공간에서만
+    btn.classList.toggle('hidden', TEAM_ONLY_FILTERS.includes(key) && !team);
     const on = key === filterMode;
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-pressed', String(on));
@@ -464,16 +539,15 @@ function leaveSession() {
 
   if (s.id && empty) store.removeLocal(s.id);
 
-  flushSave().then(() => {
-    if (!s.id) return;
-    if (empty) {
-      store.track(s.id, api.todos.delete(s.id));
-    } else if (!fields.title && fields.notes.trim()) {
-      persist(s, { ...fields, title: firstLine(fields.notes) });
-    }
+  const work = flushSave().then(() => {
+    if (!s.id) return null;
+    if (empty) return store.track(s.id, api.todos.delete(s.id));
+    if (!fields.title && fields.notes.trim()) return persist(s, { ...fields, title: firstLine(fields.notes) });
+    return null;
   });
 
   session = null;
+  return work;
 }
 
 function createTodo() {
@@ -498,6 +572,7 @@ function createTodo() {
   subtasks.open(null);
   classify.open(null);
   updateRecurrenceControl(null);
+  updateAssigneeControl(null);
 
   renderList();
   showEditor();
@@ -527,6 +602,7 @@ function openTodo(id) {
   subtasks.open(todo);
   classify.open(todo);
   updateRecurrenceControl(todo);
+  updateAssigneeControl(todo);
 
   renderList();
   showEditor();
@@ -733,7 +809,7 @@ function renderList() {
   const q       = query.trim().toLowerCase();
   const today   = todayKey();
   const all     = store.getTodos();
-  const visible = selectVisible(all, { query, filter: filterMode, today, scope });
+  const visible = selectVisible(all, { query, filter: filterMode, today, scope, uid: myUid() });
   const { active, done } = splitByDone(visible);
   const sum = summarize(all);
 
@@ -764,6 +840,7 @@ function renderList() {
       subtasks.attach(cur);
       classify.attach(cur);
       if (document.activeElement !== recurrenceSelect) updateRecurrenceControl(cur);
+      if (document.activeElement !== assigneeSelect) updateAssigneeControl(cur);
     }
   }
 
@@ -941,6 +1018,12 @@ function todoItem(todo, { q, today }) {
   const title    = displayTitle(todo);
   // 대기(기본)·완료(체크박스로 표시)는 배지 생략, 진행·보류만 표시
   const projectTag = todo.project ? `<span class="card-project">📁 ${escapeHtml(todo.project)}</span>` : '';
+  // 팀 공간: 담당자 표시 (개인 공간에서는 담당자 개념이 없음)
+  const assigneeTag = teamView.isTeamSpace() && todo.assigneeId
+    ? `<span class="card-assignee${todo.assigneeId === myUid() ? ' me' : ''}" title="담당 ${escapeHtml(todo.assigneeName || '')}">
+         <span class="avatar sm" aria-hidden="true">${escapeHtml(initialOf(todo.assigneeName))}</span>${todo.assigneeId === myUid() ? '나' : escapeHtml(todo.assigneeName || '')}
+       </span>`
+    : '';
   const repeatTag = todo.recurrence && !done
     ? `<span class="card-repeat" title="${recurrenceLabel(todo.recurrence)} 반복">🔁 ${recurrenceLabel(todo.recurrence)}</span>`
     : '';
@@ -972,7 +1055,7 @@ function todoItem(todo, { q, today }) {
     </div>
     <div class="todo-item-content">
       <div class="todo-item-title">${q ? highlight(title, q) : escapeHtml(title)}</div>
-      <div class="todo-item-meta">${statusBadge}${dueBadge}${repeatTag}${projectTag}${tagChips}</div>
+      <div class="todo-item-meta">${assigneeTag}${statusBadge}${dueBadge}${repeatTag}${projectTag}${tagChips}</div>
       ${progress}
     </div>
     ${starTag}

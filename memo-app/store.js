@@ -16,7 +16,7 @@ let spawnHandler = () => {};  // 반복 할일 완료로 서버가 다음 회차
 const FIELD_DEFAULTS = {
   title: '', notes: '', dueDate: '', important: false,
   status: 'todo', subtasks: null, deletedAt: null,
-  tags: null, project: null, recurrence: null,
+  tags: null, project: null, recurrence: null, assigneeId: null,
 };
 
 // ── 구독 ──
@@ -64,14 +64,23 @@ export function replaceFromServer(list, { keepLocal = new Set() } = {}) {
 }
 
 // ── 서버 요청 추적 ──
+const inflight = new Set();
+
 export async function track(id, promise) {
   pending.set(id, (pending.get(id) || 0) + 1);
+  inflight.add(promise);
   try {
     return await promise;
   } finally {
+    inflight.delete(promise);
     const n = pending.get(id) - 1;
     if (n > 0) pending.set(id, n); else pending.delete(id);
   }
+}
+
+// 진행 중인 서버 요청이 모두 끝날 때까지 기다린다 (공간 전환 전)
+export async function whenIdle() {
+  while (inflight.size) await Promise.allSettled([...inflight]);
 }
 
 // 상태를 바꾸면 done/completedAt도 화면에서 바로 맞춘다 (서버 응답으로 최종 확정)

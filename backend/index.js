@@ -5,6 +5,7 @@ const cors    = require('cors');
 const authRoutes  = require('./src/routes/auth');
 const todosRoutes = require('./src/routes/todos');
 const usersRoutes = require('./src/routes/users');
+const teamsRoutes = require('./src/routes/teams');
 
 const app  = express();
 const PORT = process.env.PORT || 3000;
@@ -26,8 +27,8 @@ app.use((req, _res, next) => { console.log(`${req.method} ${req.path}`); next();
 // ?deep=1: 서비스 계정 키로 Google 토큰 발급이 되는지 점검 (비밀값은 내보내지 않고 통과 여부만, 10분 캐시)
 let deepCache = null;
 app.get('/api/health', async (req, res) => {
-  // api: 서버 기능이 바뀔 때마다 올린다 (3 = 태그·프로젝트·반복)
-  const out = { ok: true, schemaVersion: require('./src/lib/todo-schema').SCHEMA_VERSION, api: 3 };
+  // api: 서버 기능이 바뀔 때마다 올린다 (3 = 태그·프로젝트·반복, 4 = 팀 공간·담당자)
+  const out = { ok: true, schemaVersion: require('./src/lib/todo-schema').SCHEMA_VERSION, api: 4 };
   if (req.query.deep) {
     if (!deepCache || Date.now() - deepCache.at > 10 * 60 * 1000) {
       let adminCredential = false;
@@ -56,5 +57,6 @@ app.get('/api/health', async (req, res) => {
 app.use('/api/auth',  authRoutes);
 app.use('/api/todos', todosRoutes);
 app.use('/api/users', usersRoutes);
+app.use('/api/teams', teamsRoutes);
 
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));

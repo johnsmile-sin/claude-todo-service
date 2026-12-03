@@ -17,13 +17,15 @@ const CHECK_MS = 60 * 1000;
 
 const LABEL = { overdue: '지연', today: '오늘 마감', eve: '내일 마감' };
 let openTodo = () => {};
+let include  = () => true;  // 알릴 할일 고르기 (팀 공간: 내 담당만)
 let timer = null;
 
 const supported = () => 'Notification' in window;
 const isOn = () => localStorage.getItem(ON_KEY) === '1';
 
-export function init({ onOpenTodo }) {
+export function init({ onOpenTodo, include: includeFn }) {
   openTodo = onOpenTodo;
+  if (includeFn) include = includeFn;
   btn.addEventListener('click', toggle);
   renderButton();
 }
@@ -77,7 +79,7 @@ function loadSent(today) {
 
 function check({ first = false } = {}) {
   const today = todayKey();
-  const due = dueReminders(store.getTodos(), today);
+  const due = dueReminders(store.getTodos().filter(include), today);
   if (!due.length) return;
 
   const canNotify = isOn() && supported() && Notification.permission === 'granted';

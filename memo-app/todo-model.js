@@ -31,6 +31,7 @@ export const isTrashed = (t) => !!t.deletedAt;
 // '오늘'·'이번 주'는 마감일 기준, 이번 주 = 월~일 (사용자 시간대)
 export const FILTERS = {
   all:       () => true,
+  mine:      (t, { uid }) => !!uid && t.assigneeId === uid, // 팀 공간 전용: 내가 담당
   important: (t) => !!t.important,
   today:     (t, { today }) => t.dueDate === today,
   week:      (t, { today }) => isInRange(t.dueDate, weekRange(today)),
@@ -39,8 +40,11 @@ export const FILTERS = {
   trash:     (t) => isTrashed(t), // selectVisible에서 휴지통 항목만 대상으로 함
 };
 
+// 팀 공간에서만 보이는 필터
+export const TEAM_ONLY_FILTERS = ['mine'];
+
 export const FILTER_LABELS = {
-  all: '전체', important: '⭐ 중요', today: '오늘', week: '이번 주', overdue: '지연', done: '완료', trash: '🗑 휴지통',
+  all: '전체', mine: '🙋 내 담당', important: '⭐ 중요', today: '오늘', week: '이번 주', overdue: '지연', done: '완료', trash: '🗑 휴지통',
 };
 
 // ── 휴지통 ──
@@ -57,6 +61,7 @@ export function trashDaysLeft(todo, now = Date.now()) {
 // 필터별 결과가 없을 때 안내 문구
 export const FILTER_EMPTY = {
   all:       '할일이 없습니다',
+  mine:      '나에게 배정된 할일이 없어요',
   important: '중요 표시한 할일이 없어요',
   today:     '오늘 마감인 할일이 없어요',
   week:      '이번 주 마감인 할일이 없어요',
@@ -66,10 +71,10 @@ export const FILTER_EMPTY = {
 };
 
 // 탭에 표시할 개수: 완료 탭은 완료 개수, 휴지통은 휴지통 개수, 나머지는 '남은(미완료)' 개수
-export function filterCounts(todos, today, scope = {}) {
+export function filterCounts(todos, today, scope = {}, uid = '') {
   todos = todos.filter(t => matchesScope(t, scope));
   const live = todos.filter(t => !isTrashed(t));
-  const ctx = { today };
+  const ctx = { today, uid };
   const out = {};
   for (const [key, fn] of Object.entries(FILTERS)) {
     if (key === 'trash') { out.trash = todos.filter(isTrashed).length; continue; }
@@ -90,6 +95,13 @@ export function matchesQuery(todo, q) {
          (todo.project || '').toLowerCase().includes(q) ||
          tagsOf(todo).some(t => t.toLowerCase().includes(q)) ||
          subtaskList(todo).some(s => s.title.toLowerCase().includes(q));
+}
+
+// ── 담당자 (3차) ──
+// 이름 첫 글자 (원형 아이콘용)
+export function initialOf(name) {
+  const s = String(name || '').trim();
+  return s ? s[0].toUpperCase() : '?';
 }
 
 // ── 마감 알림 (2차) ──
@@ -227,10 +239,10 @@ export function compareTodos(a, b) {
   return (b.createdAt || '').localeCompare(a.createdAt || '');
 }
 
-export function selectVisible(todos, { query = '', filter = 'all', today, scope = {} }) {
+export function selectVisible(todos, { query = '', filter = 'all', today, scope = {}, uid = '' }) {
   const q   = query.trim().toLowerCase();
   const fn  = FILTERS[filter] || FILTERS.all;
-  const ctx = { today };
+  const ctx = { today, uid };
   const inTrash = filter === 'trash';
   const list = todos
     .filter(t => (inTrash ? isTrashed(t) : !isTrashed(t)))
