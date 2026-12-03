@@ -86,6 +86,19 @@
             <input type="date" class="date-input" id="dateInput">
             <span class="due-badge hidden" id="dueHint" aria-live="polite"></span>
           </div>
+          <div class="subtask-wrap" id="subtaskWrap">
+            <div class="subtask-head">
+              <span class="date-label">하위 할일</span>
+              <span class="subtask-progress-text" id="subtaskProgressText"></span>
+              <button type="button" class="btn-link" id="btnImportSubtasks" title="메모의 번호·글머리 목록을 하위 할일로 추가">메모에서 가져오기</button>
+            </div>
+            <div class="progress hidden" id="subtaskProgress" role="progressbar" aria-label="하위 할일 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="progress-bar" id="subtaskProgressBar"></div>
+            </div>
+            <ul class="subtask-list" id="subtaskList"></ul>
+            <input type="text" class="subtask-new" id="subtaskNew" placeholder="+ 하위 할일 추가 (Enter)" aria-label="하위 할일 추가" maxlength="200">
+            <span class="status-hint hidden" id="subtaskHint">제목을 입력하면 추가할 수 있어요</span>
+          </div>
           <textarea class="body-input" id="bodyInput" placeholder="메모를 입력하세요..." aria-label="메모"></textarea>
           <div class="editor-footer">
             <span class="char-count" id="charCount">0자</span>

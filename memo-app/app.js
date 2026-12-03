@@ -6,10 +6,11 @@ import { todayKey, formatDueLabel, formatDday, formatDateShort } from './date-ut
 import {
   selectVisible, summarize, dueBadgeClass, displayTitle, firstLine, isDone,
   statusOf, splitByDone, STATUS_LABELS, countOverdue,
-  FILTERS, FILTER_LABELS, FILTER_EMPTY, filterCounts,
+  FILTERS, FILTER_LABELS, FILTER_EMPTY, filterCounts, progressOf,
 } from './todo-model.js';
 import * as store from './store.js';
 import { showToast } from './toast.js';
+import * as subtasks from './subtask-editor.js';
 
 // ── 화면 상태 ──
 let currentId   = null;
@@ -50,6 +51,7 @@ const dueHint       = document.getElementById('dueHint');
 const showError = (msg) => showToast(msg, { type: 'error' });
 store.setErrorHandler(showError);
 store.subscribe(() => renderList());
+subtasks.init({ notesGetter: () => bodyInput.value });
 
 // ════════════════════════════════════════
 //  초기화 — 토큰 확인 후 프로필·할일 로드
@@ -277,8 +279,11 @@ function flushSave() {
 function leaveSession() {
   const s = session;
   if (!s) return;
+  subtasks.flush();
   const fields = readEditor();
-  const empty  = isEmptyFields(fields);
+  // 하위 할일이 있으면 빈 할일로 보지 않는다
+  const t = s.id ? store.getTodo(s.id) : null;
+  const empty  = isEmptyFields(fields) && !(t && progressOf(t).total > 0);
 
   if (s.id && empty) store.removeLocal(s.id);
 
@@ -313,6 +318,7 @@ function createTodo() {
   updateImportantButtons(false);
   updateStatusControl(null);
   updateDueHint();
+  subtasks.open(null);
 
   renderList();
   showEditor();
@@ -339,6 +345,7 @@ function openTodo(id) {
   updateImportantButtons(!!todo.important);
   updateStatusControl(todo);
   updateDueHint();
+  subtasks.open(todo);
 
   renderList();
   showEditor();
@@ -544,7 +551,7 @@ function renderList() {
   // 열려 있는 할일의 상태 버튼·D-day도 최신 값으로 (다른 기기에서 바뀐 경우, 완료 처리 등)
   if (currentId) {
     const cur = store.getTodo(currentId);
-    if (cur) { updateStatusControl(cur); updateDueHint(); }
+    if (cur) { updateStatusControl(cur); updateDueHint(); subtasks.attach(cur); }
   }
 
   renderFilterTabs(today);
@@ -616,6 +623,15 @@ function todoItem(todo, { q, today }) {
     : '';
   // 작성자 표시는 개인용 앱에서 의미가 없어 숨김 (authorName/authorId 데이터는 3차 담당자 기능을 위해 유지)
   const starTag = todo.important ? `<span class="todo-item-star">⭐</span>` : '';
+  const prog = progressOf(todo);
+  const progress = prog.total
+    ? `<div class="card-progress" title="하위 할일 ${prog.done}/${prog.total} 완료">
+         <div class="progress" role="progressbar" aria-label="하위 할일 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${prog.pct}">
+           <div class="progress-bar" style="width:${prog.pct}%"></div>
+         </div>
+         <span class="progress-text">${prog.done}/${prog.total}</span>
+       </div>`
+    : '';
 
   li.innerHTML = `
     <div class="todo-check-wrap">
@@ -624,6 +640,7 @@ function todoItem(todo, { q, today }) {
     <div class="todo-item-content">
       <div class="todo-item-title">${q ? highlight(title, q) : escapeHtml(title)}</div>
       <div class="todo-item-meta">${statusBadge}${dueBadge}</div>
+      ${progress}
     </div>
     ${starTag}
   `;

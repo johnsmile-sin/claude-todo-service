@@ -66,7 +66,47 @@ export function filterCounts(todos, today) {
 export function matchesQuery(todo, q) {
   if (!q) return true;
   return (todo.title || '').toLowerCase().includes(q) ||
-         (todo.notes || '').toLowerCase().includes(q);
+         (todo.notes || '').toLowerCase().includes(q) ||
+         subtaskList(todo).some(s => s.title.toLowerCase().includes(q));
+}
+
+// ── 하위 할일 ──
+// 저장 형식: subtasks = { [id]: { title, done, order } } (Firebase는 배열보다 맵이 안전)
+export const SUBTASK_LIMIT = 100;
+export const SUBTASK_TITLE_MAX = 200;
+
+export function subtaskList(todo) {
+  const map = (todo && todo.subtasks) || {};
+  return Object.entries(map)
+    .map(([id, s]) => ({ id, title: s.title || '', done: !!s.done, order: Number(s.order) || 0 }))
+    .sort((a, b) => a.order - b.order);
+}
+
+// 배열 → 저장 형식 (순서는 배열 순서로 다시 매김). 비어 있으면 null(필드 삭제)
+export function subtaskMap(list) {
+  if (!list.length) return null;
+  const map = {};
+  list.forEach((s, i) => { map[s.id] = { title: s.title, done: !!s.done, order: i }; });
+  return map;
+}
+
+export function progressOf(todo) {
+  const list = subtaskList(todo);
+  const done = list.filter(s => s.done).length;
+  return { done, total: list.length, pct: list.length ? Math.round((done / list.length) * 100) : 0 };
+}
+
+export function newSubtaskId() {
+  return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+// 메모에서 번호·글머리·체크박스 목록 줄만 뽑는다
+// 예: "1. 자료 조사", "2) 초안", "- 검토", "* 공유", "• 보고", "[ ] 회의", "□ 정리"
+export function parseListItems(text) {
+  const re = /^\s*(?:\d+[.)]|[-*•]|\[[ xX]?\]|[□☐])\s+(.+?)\s*$/;
+  return (text || '').split('\n')
+    .map(line => { const m = line.match(re); return m ? m[1].slice(0, SUBTASK_TITLE_MAX) : null; })
+    .filter(Boolean);
 }
 
 // 상태 정렬 순위: 대기·진행 → 보류(막힌 일) → 완료

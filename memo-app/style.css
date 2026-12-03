@@ -712,6 +712,112 @@ body {
   font-size: 13px;
 }
 
+/* ───── 진행률 바 (공통) ───── */
+.progress {
+  height: 6px;
+  background: #ececf1;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.progress-bar {
+  height: 100%;
+  width: 0;
+  background: #7e22ce;
+  border-radius: 3px;
+  transition: width 0.25s ease;
+}
+.card-progress { display: flex; align-items: center; gap: 8px; }
+.card-progress .progress { flex: 1; height: 5px; }
+.progress-text { font-size: 11px; font-weight: 600; color: #595959; white-space: nowrap; }
+.todo-item.done .progress-bar { background: #1b5e20; }
+
+/* ───── 하위 할일 (편집 화면) ───── */
+.subtask-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 24px;
+  border-bottom: 1px solid #ebebeb;
+  max-height: 42%;
+  flex-shrink: 0;
+}
+.subtask-head { display: flex; align-items: center; gap: 10px; }
+.subtask-progress-text { font-size: 12px; font-weight: 600; color: #595959; }
+.btn-link {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: #6b21a8;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.btn-link:hover:not(:disabled) { text-decoration: underline; }
+.btn-link:disabled { color: #9a9a9a; cursor: not-allowed; }
+.btn-link:focus-visible { outline: 2px solid #7e22ce; }
+
+.subtask-list {
+  list-style: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+}
+.subtask-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 4px;
+  border-radius: 8px;
+}
+.subtask-item:hover { background: #f7f7fa; }
+.subtask-check { width: 17px; height: 17px; accent-color: #7e22ce; flex-shrink: 0; cursor: pointer; }
+.subtask-title {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 14px;
+  font-family: inherit;
+  color: #333;
+  padding: 3px 2px;
+  border-radius: 4px;
+}
+.subtask-title:focus-visible { box-shadow: 0 2px 0 #e06ff7; }
+.subtask-item.done .subtask-title { text-decoration: line-through; color: #767676; }
+.subtask-del {
+  background: none;
+  border: none;
+  color: #767676;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+  opacity: 0;
+}
+.subtask-item:hover .subtask-del,
+.subtask-del:focus-visible { opacity: 1; }
+.subtask-del:hover { background: #fde2e2; color: #b3261e; }
+.subtask-new {
+  border: 1.5px dashed #d4d4dc;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 14px;
+  font-family: inherit;
+  color: #333;
+  outline: none;
+  background: #fafafa;
+}
+.subtask-new:focus { border-color: #e06ff7; border-style: solid; background: #fff; }
+.subtask-new::placeholder { color: #767676; }
+.subtask-new:disabled { cursor: not-allowed; opacity: 0.6; }
+
 /* ───── 일정 입력 ───── */
 .date-wrap {
   display: flex;
@@ -951,6 +1057,8 @@ mark.highlight { background: #ffe066; border-radius: 3px; color: #333; padding: 
   .todo-item { padding: 12px 14px; }
   .date-wrap { padding: 12px 16px; }
   .status-wrap { padding: 12px 16px; gap: 8px; }
+  .subtask-wrap { padding: 12px 16px; }
+  .subtask-del { opacity: 1; } /* 터치 화면은 hover가 없으므로 항상 표시 */
   .status-btn { padding: 7px 12px; }
   .modal-box { padding: 28px 24px; min-width: 260px; }
 

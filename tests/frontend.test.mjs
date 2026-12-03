@@ -7,7 +7,49 @@ import {
 } from '../memo-app/date-utils.js';
 import {
   statusOf, isDone, selectVisible, summarize, compareTodos, dueBadgeClass, firstLine, displayTitle, splitByDone, countOverdue, filterCounts,
+  subtaskList, subtaskMap, progressOf, parseListItems,
 } from '../memo-app/todo-model.js';
+
+// ── 하위 할일 (1차-4) ──
+test('하위 할일: 순서대로 정렬, 저장 형식 왕복', () => {
+  const todo = { subtasks: { b: { title: '둘', done: true, order: 1 }, a: { title: '하나', done: false, order: 0 } } };
+  const list = subtaskList(todo);
+  assert.deepEqual(list.map(s => s.id), ['a', 'b']);
+  const reversed = subtaskMap([list[1], list[0]]);
+  assert.deepEqual(reversed, { b: { title: '둘', done: true, order: 0 }, a: { title: '하나', done: false, order: 1 } });
+  assert.equal(subtaskMap([]), null); // 비면 필드 삭제
+  assert.deepEqual(subtaskList({}), []);
+});
+
+test('진행률: 완료 비율(%) 반올림', () => {
+  const todo = { subtasks: { a: { done: true, order: 0 }, b: { done: false, order: 1 }, c: { done: false, order: 2 } } };
+  assert.deepEqual(progressOf(todo), { done: 1, total: 3, pct: 33 });
+  assert.deepEqual(progressOf({}), { done: 0, total: 0, pct: 0 });
+});
+
+test('메모에서 목록 줄만 추출', () => {
+  const notes = [
+    '회의 준비 메모',
+    '1. 자료 조사',
+    '2) 초안 작성',
+    '- 팀 검토',
+    '* 공유',
+    '• 보고',
+    '[ ] 회의실 예약',
+    '[x] 이미 한 일',
+    '□ 정리',
+    '그냥 문장 - 중간 대시',
+    '3.붙어쓴 번호',
+  ].join('\n');
+  assert.deepEqual(parseListItems(notes),
+    ['자료 조사', '초안 작성', '팀 검토', '공유', '보고', '회의실 예약', '이미 한 일', '정리']);
+  assert.deepEqual(parseListItems(''), []);
+});
+
+test('검색: 하위 할일 제목도 포함', () => {
+  const list = [{ id: 'a', title: '프로젝트', notes: '', subtasks: { x: { title: '견적서 발송', order: 0 } } }];
+  assert.equal(selectVisible(list, { query: '견적', today: '2026-12-03' }).length, 1);
+});
 
 // ── 날짜 도구 (C2) ──
 test('오늘: 로컬 자정~오전 9시에도 하루 전으로 밀리지 않음 (기존 UTC 버그)', () => {
