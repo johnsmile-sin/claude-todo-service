@@ -6,7 +6,6 @@ const authRoutes  = require('./src/routes/auth');
 const todosRoutes = require('./src/routes/todos');
 const usersRoutes = require('./src/routes/users');
 const teamsRoutes = require('./src/routes/teams');
-const aiRoutes    = require('./src/routes/ai');
 
 const app  = express();
 const PORT = process.env.PORT || 3000;
@@ -25,11 +24,11 @@ app.use(express.json());
 app.use((req, _res, next) => { console.log(`${req.method} ${req.path}`); next(); });
 
 // 배포 확인용 (인증 불필요) — 스키마 버전이 바뀌면 새 서버가 떠 있는 것
-// ?deep=1: 서비스 계정 키로 Google 토큰 발급이 되는지 점검 (비밀값은 내보내지 않고 통과 여부만, 1분 캐시)
+// ?deep=1: 서비스 계정 키로 Google 토큰 발급이 되는지, DB 주소가 있는지 점검 (비밀값은 내보내지 않고 통과 여부만, 1분 캐시)
 let deepCache = null;
 app.get('/api/health', async (req, res) => {
-  // api: 서버 기능이 바뀔 때마다 올린다 (3 = 태그·프로젝트·반복, 4 = 팀 공간·담당자, 5 = AI 하위 할일)
-  const out = { ok: true, schemaVersion: require('./src/lib/todo-schema').SCHEMA_VERSION, api: 5 };
+  // api: 서버 기능이 바뀔 때마다 올린다 (3 = 태그·프로젝트·반복, 4 = 팀 공간·담당자, 6 = AI 기능 삭제)
+  const out = { ok: true, schemaVersion: require('./src/lib/todo-schema').SCHEMA_VERSION, api: 6 };
   if (req.query.deep) {
     // 1분 캐시 (외부 호출이 잦아지지 않도록), 매번 저장된 키로 새 토큰을 받아 확인
     if (!deepCache || Date.now() - deepCache.at > 60 * 1000) {
@@ -45,7 +44,6 @@ app.get('/api/health', async (req, res) => {
         adminCredential,
         adminReason: reason,
         databaseUrl: !!process.env.FIREBASE_DATABASE_URL,
-        aiKey: !!process.env.ANTHROPIC_API_KEY,
         check: 'fresh', // 캐시 없이 새 토큰으로 점검한 결과라는 표시
       };
     }
@@ -59,6 +57,5 @@ app.use('/api/auth',  authRoutes);
 app.use('/api/todos', todosRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/teams', teamsRoutes);
-app.use('/api/ai',    aiRoutes);
 
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));

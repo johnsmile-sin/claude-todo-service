@@ -7,7 +7,6 @@ import {
   subtaskList, subtaskMap, newSubtaskId, parseListItems, SUBTASK_LIMIT, SUBTASK_TITLE_MAX,
 } from './todo-model.js';
 import { showToast } from './toast.js';
-import { api } from './api.js';
 
 const wrap      = document.getElementById('subtaskWrap');
 const listEl    = document.getElementById('subtaskList');
@@ -17,11 +16,6 @@ const progWrap  = document.getElementById('subtaskProgress');
 const progBar   = document.getElementById('subtaskProgressBar');
 const progText  = document.getElementById('subtaskProgressText');
 const btnImport = document.getElementById('btnImportSubtasks');
-const btnAi     = document.getElementById('btnAiSubtasks');
-const aiPanel   = document.getElementById('aiPanel');
-let aiEnabled   = false;
-let aiRequest   = 0;   // 진행 중인 AI 요청 번호 (다른 할일로 옮기면 이전 결과 버림)
-let getTitle    = () => '';
 
 let todoId  = null;   // 편집 중인 할일 (null = 아직 서버에 없는 새 할일)
 let items   = [];     // [{ id, title, done }]
@@ -30,16 +24,8 @@ let pending = null;   // { id, map } — 0.4초 대기 중인 저장
 let chain   = Promise.resolve();
 let getNotes = () => '';
 
-export function init({ notesGetter, titleGetter }) {
+export function init({ notesGetter }) {
   getNotes = notesGetter;
-  if (titleGetter) getTitle = titleGetter;
-
-  // 서버에 AI 키가 있을 때만 버튼을 보인다
-  btnAi.addEventListener('click', aiExtract);
-  api.ai.status().then(r => {
-    aiEnabled = !!(r && r.enabled);
-    btnAi.classList.toggle('hidden', !aiEnabled);
-  }).catch(() => {});
 
   newInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.isComposing) {
@@ -54,7 +40,6 @@ export function init({ notesGetter, titleGetter }) {
 // 할일을 열 때 (todo=null이면 새 할일)
 export function open(todo) {
   flush();
-  closeAiPanel();
   todoId = todo ? todo.id : null;
   items  = todo ? subtaskList(todo).map(({ id, title, done }) => ({ id, title, done })) : [];
   render();
@@ -145,79 +130,6 @@ function importFromNotes() {
   showToast(`메모에서 ${added.length}개를 하위 할일로 가져왔어요`);
 }
 
-// ── AI 추출 (3차-2) ──
-async function aiExtract() {
-  if (!todoId) return;
-  const notes = getNotes();
-  if (!notes.trim()) {
-    showToast('메모에 할 일을 먼저 적어 주세요. AI가 메모를 읽고 하위 할일을 찾아 줘요');
-    return;
-  }
-  const id = todoId;
-  const req = ++aiRequest;
-  btnAi.disabled = true;
-  aiPanel.classList.remove('hidden');
-  aiPanel.innerHTML = '<p class="ai-loading">✨ AI가 메모를 읽고 있어요…</p>';
-
-  let res;
-  try {
-    res = await api.ai.subtasks(getTitle(), notes, items.map(s => s.title).filter(Boolean));
-  } catch {
-    res = null;
-  } finally {
-    btnAi.disabled = false;
-  }
-  if (req !== aiRequest || todoId !== id) return; // 그새 다른 할일로 옮겼으면 버림
-
-  if (!res || !Array.isArray(res.subtasks)) {
-    closeAiPanel();
-    showToast(res?.message || 'AI 추출에 실패했어요. 다시 시도해 주세요', { type: 'error' });
-    return;
-  }
-  if (!res.subtasks.length) {
-    closeAiPanel();
-    showToast('메모에서 새로 추가할 하위 할일을 찾지 못했어요');
-    return;
-  }
-  renderAiPanel(res.subtasks);
-}
-
-function renderAiPanel(suggestions) {
-  aiPanel.innerHTML = `
-    <div class="ai-head">✨ AI 추천 ${suggestions.length}개 <small>추가할 항목을 고르세요</small></div>
-    <ul class="ai-list">
-      ${suggestions.map((s, i) => `
-        <li><label><input type="checkbox" checked data-i="${i}"> <span>${escapeHtml(s)}</span></label></li>`).join('')}
-    </ul>
-    <div class="ai-actions">
-      <button type="button" class="btn-link" data-act="cancel">닫기</button>
-      <button type="button" class="btn-primary btn-sm" data-act="add">선택한 항목 추가</button>
-    </div>`;
-  aiPanel.querySelector('[data-act="cancel"]').addEventListener('click', closeAiPanel);
-  aiPanel.querySelector('[data-act="add"]').addEventListener('click', () => {
-    const picked = [...aiPanel.querySelectorAll('input[type="checkbox"]:checked')].map(cb => suggestions[Number(cb.dataset.i)]);
-    closeAiPanel();
-    if (!picked.length) return;
-    const room = SUBTASK_LIMIT - items.length;
-    const added = picked.slice(0, room);
-    added.forEach(title => items.push({ id: newSubtaskId(), title: title.slice(0, SUBTASK_TITLE_MAX), done: false }));
-    render();
-    save();
-    showToast(`AI 추천 ${added.length}개를 하위 할일로 추가했어요`);
-  });
-  aiPanel.querySelector('[data-act="add"]').focus();
-}
-
-function closeAiPanel() {
-  aiRequest++;
-  aiPanel.classList.add('hidden');
-  aiPanel.innerHTML = '';
-}
-
-function escapeHtml(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
 function updateProgress() {
   const saved = items.filter(s => s.title.trim());
   const total = saved.length;
@@ -241,7 +153,6 @@ function renderInner() {
   wrap.classList.toggle('disabled', !enabled);
   newInput.disabled  = !enabled;
   btnImport.disabled = !enabled;
-  btnAi.disabled     = !enabled;
   hint.classList.toggle('hidden', enabled);
   listEl.innerHTML = '';
 

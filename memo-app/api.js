@@ -48,10 +48,6 @@ export const api = {
     update: (id, updates) => request(`${todosBase()}/${id}`,  { method: 'PATCH',  body: updates }),
     delete: (id)          => request(`${todosBase()}/${id}`,  { method: 'DELETE' }),
   },
-  ai: {
-    status:   ()                        => request('/api/ai/status'),
-    subtasks: (title, notes, existing)  => request('/api/ai/subtasks', { method: 'POST', body: { title, notes, existing } }),
-  },
   teams: {
     list:         ()              => request('/api/teams'),
     create:       (name)          => request('/api/teams',                          { method: 'POST',   body: { name } }),
