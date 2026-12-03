@@ -10,6 +10,7 @@ const listeners = new Set();
 const undoStack = [];         // { label, revert }
 const UNDO_LIMIT = 20;
 let errorHandler = (msg) => console.error(msg);
+let spawnHandler = () => {};  // 반복 할일 완료로 서버가 다음 회차를 만들었을 때
 
 // 서버가 받는 필드와, 값이 없을 때 되돌릴 기본값
 const FIELD_DEFAULTS = {
@@ -22,6 +23,7 @@ const FIELD_DEFAULTS = {
 export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 function emit() { listeners.forEach(fn => fn()); }
 export function setErrorHandler(fn) { errorHandler = fn; }
+export function setSpawnHandler(fn) { spawnHandler = fn; }
 
 // ── 조회 ──
 export function getTodos() { return todos; }
@@ -113,6 +115,10 @@ export async function mutate(id, patch, { undoLabel } = {}) {
 
   const current = getTodo(id);
   if (current && res.updates) Object.assign(current, res.updates);
+  if (res.spawned && res.spawned.id && !getTodo(res.spawned.id)) {
+    todos.unshift(res.spawned);
+    spawnHandler(res.spawned);
+  }
 
   if (undoLabel) {
     // 서버에 보낼 수 있는 필드만 이전 값으로 되돌린다

@@ -9,7 +9,19 @@ import {
   statusOf, isDone, selectVisible, summarize, compareTodos, dueBadgeClass, firstLine, displayTitle, splitByDone, countOverdue, filterCounts,
   subtaskList, subtaskMap, progressOf, parseListItems, trashDaysLeft,
   tagsOf, normalizeTag, allTags, allProjects, matchesScope, NO_PROJECT,
+  recurrenceKey, recurrenceLabel,
 } from '../memo-app/todo-model.js';
+
+// ── 반복 (2차-3) ──
+test('반복 선택지 ↔ 저장 형식', () => {
+  assert.equal(recurrenceKey(null), '');
+  assert.equal(recurrenceKey({ freq: 'weekly', interval: 1 }), 'weekly');
+  assert.equal(recurrenceKey({ freq: 'weekly', interval: 2 }), 'biweekly');
+  assert.equal(recurrenceKey({ freq: 'daily', interval: 3 }), 'custom');
+  assert.equal(recurrenceLabel({ freq: 'weekdays', interval: 1 }), '평일(월~금)');
+  assert.equal(recurrenceLabel({ freq: 'daily', interval: 3 }), '3일마다');
+  assert.equal(recurrenceLabel(null), '');
+});
 
 // ── 태그·프로젝트 (2차-1) ──
 test('태그: Firebase 배열/객체 형식 모두 읽기, 정규화', () => {

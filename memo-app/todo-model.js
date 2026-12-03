@@ -92,6 +92,31 @@ export function matchesQuery(todo, q) {
          subtaskList(todo).some(s => s.title.toLowerCase().includes(q));
 }
 
+// ── 반복 (2차) ──
+// 편집 화면 선택지 ↔ 저장 형식 { freq, interval }
+export const RECURRENCE_OPTIONS = [
+  { key: '',         label: '반복 안 함', value: null },
+  { key: 'daily',    label: '매일',       value: { freq: 'daily',    interval: 1 } },
+  { key: 'weekdays', label: '평일(월~금)', value: { freq: 'weekdays', interval: 1 } },
+  { key: 'weekly',   label: '매주',       value: { freq: 'weekly',   interval: 1 } },
+  { key: 'biweekly', label: '2주마다',    value: { freq: 'weekly',   interval: 2 } },
+  { key: 'monthly',  label: '매월',       value: { freq: 'monthly',  interval: 1 } },
+];
+
+export function recurrenceKey(rec) {
+  if (!rec || !rec.freq) return '';
+  const hit = RECURRENCE_OPTIONS.find(o => o.value && o.value.freq === rec.freq && o.value.interval === (rec.interval || 1));
+  return hit ? hit.key : 'custom';
+}
+
+export function recurrenceLabel(rec) {
+  if (!rec || !rec.freq) return '';
+  const key = recurrenceKey(rec);
+  if (key !== 'custom') return RECURRENCE_OPTIONS.find(o => o.key === key).label;
+  const unit = { daily: '일', weekly: '주', monthly: '개월', weekdays: '평일' }[rec.freq] || '';
+  return `${rec.interval}${unit}마다`;
+}
+
 // ── 태그·프로젝트 (2차) ──
 export const TAG_LIMIT = 10;
 export const TAG_MAX = 20;

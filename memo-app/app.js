@@ -8,6 +8,7 @@ import {
   statusOf, splitByDone, STATUS_LABELS, countOverdue,
   FILTERS, FILTER_LABELS, FILTER_EMPTY, filterCounts, progressOf, trashDaysLeft,
   tagsOf, allProjects, allTags, NO_PROJECT,
+  RECURRENCE_OPTIONS, recurrenceKey, recurrenceLabel,
 } from './todo-model.js';
 import * as store from './store.js';
 import { showToast } from './toast.js';
@@ -59,6 +60,40 @@ store.setErrorHandler(showError);
 store.subscribe(() => renderList());
 subtasks.init({ notesGetter: () => bodyInput.value });
 classify.init();
+store.setSpawnHandler((next) => {
+  showToast(`🔁 다음 회차를 만들었어요 · ${formatDateShort(next.dueDate)}`);
+});
+
+// ── 반복 (2차-3) ──
+const recurrenceSelect = document.getElementById('recurrenceSelect');
+recurrenceSelect.innerHTML = RECURRENCE_OPTIONS
+  .map(o => `<option value="${o.key}">${o.key ? '🔁 ' : ''}${o.label}</option>`).join('');
+recurrenceSelect.addEventListener('change', async () => {
+  const id = currentId;
+  if (!id) return;
+  const opt = RECURRENCE_OPTIONS.find(o => o.key === recurrenceSelect.value);
+  const patch = { recurrence: opt ? opt.value : null };
+  // 반복은 마감일 기준으로 다음 회차를 만들므로, 마감일이 없으면 오늘로
+  if (patch.recurrence && !dateInput.value) {
+    dateInput.value = todayKey();
+    patch.dueDate = dateInput.value;
+    // 대기 중인 편집 저장이 예전(빈) 마감일로 덮어쓰지 않도록 함께 맞춘다
+    if (pendingSave && pendingSave.s.id === id) pendingSave.fields.dueDate = patch.dueDate;
+    updateDueHint();
+  }
+  const ok = await store.mutate(id, patch);
+  if (ok && patch.recurrence) showToast(`🔁 ${opt.label} 반복 — 완료하면 다음 회차가 자동으로 생겨요`);
+});
+
+function updateRecurrenceControl(todo) {
+  recurrenceSelect.disabled = !todo;
+  const key = todo ? recurrenceKey(todo.recurrence) : '';
+  if (key === 'custom' && !recurrenceSelect.querySelector('option[value="custom"]')) {
+    recurrenceSelect.insertAdjacentHTML('beforeend', `<option value="custom">🔁 ${recurrenceLabel(todo.recurrence)}</option>`);
+  }
+  recurrenceSelect.value = key;
+  recurrenceSelect.classList.toggle('active', !!key);
+}
 
 // ════════════════════════════════════════
 //  초기화 — 토큰 확인 후 프로필·할일 로드
@@ -451,6 +486,7 @@ function createTodo() {
   updateDueHint();
   subtasks.open(null);
   classify.open(null);
+  updateRecurrenceControl(null);
 
   renderList();
   showEditor();
@@ -479,6 +515,7 @@ function openTodo(id) {
   updateDueHint();
   subtasks.open(todo);
   classify.open(todo);
+  updateRecurrenceControl(todo);
 
   renderList();
   showEditor();
@@ -710,7 +747,13 @@ function renderList() {
       mainApp.classList.remove('editor-open');
       return;
     }
-    if (cur) { updateStatusControl(cur); updateDueHint(); subtasks.attach(cur); classify.attach(cur); }
+    if (cur) {
+      updateStatusControl(cur);
+      updateDueHint();
+      subtasks.attach(cur);
+      classify.attach(cur);
+      if (document.activeElement !== recurrenceSelect) updateRecurrenceControl(cur);
+    }
   }
 
   renderScopeBar();
@@ -887,6 +930,9 @@ function todoItem(todo, { q, today }) {
   const title    = displayTitle(todo);
   // 대기(기본)·완료(체크박스로 표시)는 배지 생략, 진행·보류만 표시
   const projectTag = todo.project ? `<span class="card-project">📁 ${escapeHtml(todo.project)}</span>` : '';
+  const repeatTag = todo.recurrence && !done
+    ? `<span class="card-repeat" title="${recurrenceLabel(todo.recurrence)} 반복">🔁 ${recurrenceLabel(todo.recurrence)}</span>`
+    : '';
   // 태그를 누르면 그 태그로 묶어 보기
   const tagChips = tagsOf(todo)
     .map(t => `<button type="button" class="card-tag${scope.tag === t ? ' active' : ''}" data-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`)
@@ -915,7 +961,7 @@ function todoItem(todo, { q, today }) {
     </div>
     <div class="todo-item-content">
       <div class="todo-item-title">${q ? highlight(title, q) : escapeHtml(title)}</div>
-      <div class="todo-item-meta">${statusBadge}${dueBadge}${projectTag}${tagChips}</div>
+      <div class="todo-item-meta">${statusBadge}${dueBadge}${repeatTag}${projectTag}${tagChips}</div>
       ${progress}
     </div>
     ${starTag}

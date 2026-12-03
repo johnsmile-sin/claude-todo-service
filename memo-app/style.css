@@ -1050,6 +1050,29 @@ body {
 }
 .scope-tag:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
+/* 화면 낭독기 전용 텍스트 */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+}
+
+/* ───── 반복 ───── */
+.recurrence-select {
+  padding: 6px 10px;
+  border: 1.5px solid #e0e0e0;
+  border-radius: 16px;
+  background: #fafafa;
+  font-size: 13px;
+  font-family: inherit;
+  color: #333;
+  cursor: pointer;
+  outline: none;
+}
+.recurrence-select:focus { border-color: #e06ff7; }
+.recurrence-select.active { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; font-weight: 600; }
+.recurrence-select:disabled { opacity: 0.55; cursor: not-allowed; }
+.card-repeat { font-size: 11px; font-weight: 600; color: #065f46; }
+
 /* ───── 보기 전환 (목록 / 보드) ───── */
 .view-toggle {
   display: inline-flex;
@@ -1156,6 +1179,7 @@ body {
 /* ───── 일정 입력 ───── */
 .date-wrap {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 14px 24px;

@@ -65,6 +65,17 @@ test('갱신 충돌: 저장 중인 할일은 5초 갱신이 덮어쓰지 않음'
   assert.equal(store.getTodo('a').title, '새 제목');
 });
 
+test('반복 할일 완료: 서버가 만든 다음 회차를 목록에 추가하고 알림', async () => {
+  seed();
+  let notified = null;
+  store.setSpawnHandler((t) => { notified = t; });
+  nextResponse = { status: 200, body: { success: true, updates: { status: 'done', done: true },
+    spawned: { id: 'next1', title: 'A', status: 'todo', dueDate: '2026-12-10' } } };
+  await store.mutate('a', { status: 'done' });
+  assert.equal(store.getTodo('next1').dueDate, '2026-12-10');
+  assert.equal(notified.id, 'next1');
+});
+
 test('갱신 충돌: 편집 중(keepLocal)인 할일도 유지', () => {
   seed();
   store.patchLocal('a', { title: '입력 중' });
