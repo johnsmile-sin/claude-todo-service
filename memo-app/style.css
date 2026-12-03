@@ -253,6 +253,8 @@ body {
   white-space: nowrap;
 }
 .btn-logout:hover { background: rgba(0,0,0,0.3); }
+.btn-logout.active { background: #fff; color: #5b21b6; border-color: #fff; }
+.btn-logout:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 .header-actions {
   display: flex;
@@ -1165,7 +1167,8 @@ body {
   .report-box { padding: 18px 16px; border-radius: 18px; }
   .stat-grid { grid-template-columns: 1fr 1fr; }
   .report-charts, .report-tables { grid-template-columns: 1fr; }
-  #btnReport { padding: 6px 10px; }
+  #btnReport, #btnReminders { padding: 6px 10px; }
+  .btn-text { display: none; } /* 좁은 화면: 아이콘만 */
 }
 
 /* 화면 낭독기 전용 텍스트 */

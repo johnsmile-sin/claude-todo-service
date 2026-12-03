@@ -15,6 +15,7 @@ import { showToast } from './toast.js';
 import * as subtasks from './subtask-editor.js';
 import * as classify from './classify-editor.js';
 import * as report from './report-view.js';
+import * as reminders from './reminders.js';
 
 // ── 화면 상태 ──
 let currentId   = null;
@@ -62,6 +63,13 @@ store.subscribe(() => renderList());
 subtasks.init({ notesGetter: () => bodyInput.value });
 classify.init();
 report.init();
+// 알림을 누르면 그 할일을 연다 (휴지통·다른 필터에 가려져 있으면 전체 목록으로)
+reminders.init({
+  onOpenTodo: (id) => {
+    if (filterMode === 'trash') setFilter('all');
+    openTodo(id);
+  },
+});
 store.setSpawnHandler((next) => {
   showToast(`🔁 다음 회차를 만들었어요 · ${formatDateShort(next.dueDate)}`);
 });
@@ -137,6 +145,7 @@ async function init() {
 
     store.replaceFromServer(todoData);
     startPolling();
+    reminders.start();
   } catch (err) {
     console.error('초기화 실패:', err);
     loadingScreen.innerHTML = '<p style="color:#fff;padding:20px;">서버 연결 실패. 잠시 후 다시 시도해주세요.</p>';

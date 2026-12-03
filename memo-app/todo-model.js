@@ -92,6 +92,21 @@ export function matchesQuery(todo, q) {
          subtaskList(todo).some(s => s.title.toLowerCase().includes(q));
 }
 
+// ── 마감 알림 (2차) ──
+// kind: 'eve'(내일 마감) | 'today'(오늘 마감) | 'overdue'(지남). 완료·휴지통 제외
+export function dueReminders(todos, today) {
+  const out = [];
+  for (const t of todos) {
+    if (isDone(t) || isTrashed(t) || !t.dueDate) continue;
+    const { kind, days } = dueInfo(t.dueDate, today);
+    if (kind === 'overdue')    out.push({ todo: t, kind: 'overdue', days });
+    else if (kind === 'today') out.push({ todo: t, kind: 'today', days });
+    else if (days === 1)       out.push({ todo: t, kind: 'eve', days });
+  }
+  const order = { overdue: 0, today: 1, eve: 2 };
+  return out.sort((a, b) => order[a.kind] - order[b.kind]);
+}
+
 // ── 반복 (2차) ──
 // 편집 화면 선택지 ↔ 저장 형식 { freq, interval }
 export const RECURRENCE_OPTIONS = [

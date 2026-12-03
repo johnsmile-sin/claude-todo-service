@@ -9,8 +9,25 @@ import {
   statusOf, isDone, selectVisible, summarize, compareTodos, dueBadgeClass, firstLine, displayTitle, splitByDone, countOverdue, filterCounts,
   subtaskList, subtaskMap, progressOf, parseListItems, trashDaysLeft,
   tagsOf, normalizeTag, allTags, allProjects, matchesScope, NO_PROJECT,
-  recurrenceKey, recurrenceLabel,
+  recurrenceKey, recurrenceLabel, dueReminders,
 } from '../memo-app/todo-model.js';
+
+// ── 마감 알림 (2차-5) ──
+test('알림 대상: 지연 → 오늘 → 내일 순, 완료·휴지통·모레 이후 제외', () => {
+  const today = '2026-12-03';
+  const list = [
+    { id: 'eve',   dueDate: '2026-12-04' },
+    { id: 'later', dueDate: '2026-12-05' },
+    { id: 'today', dueDate: '2026-12-03' },
+    { id: 'late',  dueDate: '2026-12-01' },
+    { id: 'done',  dueDate: '2026-12-03', status: 'done' },
+    { id: 'trash', dueDate: '2026-12-03', deletedAt: '2026-12-02T00:00:00Z' },
+    { id: 'none' },
+  ];
+  const r = dueReminders(list, today);
+  assert.deepEqual(r.map(x => `${x.todo.id}:${x.kind}`), ['late:overdue', 'today:today', 'eve:eve']);
+  assert.equal(r[0].days, -2);
+});
 
 // ── 반복 (2차-3) ──
 test('반복 선택지 ↔ 저장 형식', () => {
