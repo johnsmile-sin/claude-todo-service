@@ -61,4 +61,11 @@ async function adminDb(method, path, body) {
   }
 }
 
-module.exports = { admin, auth, dbRequest, adminDb };
+// 키 점검용: 저장된 서비스 계정으로 '지금' 새 토큰을 받아 본다 (SDK의 토큰 캐시를 쓰지 않음)
+async function checkCredentialFresh() {
+  const cred = admin.credential.cert(loadServiceAccount());
+  const token = await cred.getAccessToken();
+  return !!(token && token.access_token);
+}
+
+module.exports = { admin, auth, dbRequest, adminDb, checkCredentialFresh };
