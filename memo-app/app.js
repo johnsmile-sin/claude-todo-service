@@ -5,6 +5,8 @@ let todos       = [];
 let currentId   = null;
 let currentUser = null;
 let saveTimer   = null;
+let pendingSave = null;  // { s, fields } — 디바운스 대기 중인 저장
+let session     = null;  // 편집 중인 할일 { id: string|null, creating: Promise|null } — id가 null이면 아직 서버에 없는 새 할일
 let pendingDeleteId = null;
 let pollTimer   = null;
 let filterMode  = 'all'; // 'all' | 'important'
@@ -104,6 +106,7 @@ function stopPolling() {
 // ════════════════════════════════════════
 document.getElementById('btnLogout').addEventListener('click', async () => {
   stopPolling();
+  await flushSave();
   await api.auth.logout();
   clearToken();
   window.location.href = 'index.html';
@@ -121,8 +124,9 @@ function setFilter(mode) {
 }
 
 document.getElementById('btnNew').addEventListener('click', createTodo);
-document.getElementById('btnDelete').addEventListener('click', () => openDeleteModal(currentId));
-document.getElementById('btnDeleteMobile').addEventListener('click', () => openDeleteModal(currentId));
+document.getElementById('btnNewFab').addEventListener('click', createTodo);
+document.getElementById('btnDelete').addEventListener('click', onDeleteClick);
+document.getElementById('btnDeleteMobile').addEventListener('click', onDeleteClick);
 btnImportant.addEventListener('click', () => toggleImportant(currentId));
 btnImportantMb.addEventListener('click', () => toggleImportant(currentId));
 document.getElementById('btnBack').addEventListener('click', goBackToList);
@@ -156,17 +160,92 @@ function showEditor() {
 }
 
 function goBackToList() {
+  if (!mainApp.classList.contains('editor-open')) return;
+  leaveSession();
+  closeEditor();
   mainApp.classList.remove('editor-open');
 }
 
-async function createTodo() {
+function closeEditor() {
+  session   = null;
+  currentId = null;
+  editorEmpty.classList.remove('hidden');
+  editorContent.classList.add('hidden');
+  renderList(searchInput.value);
+}
+
+// ── 편집 세션 ──
+// 새 할일은 내용이 처음 입력될 때 서버에 생성한다 (빈 할일이 쌓이지 않도록)
+function readEditor() {
+  return {
+    title:   (titleInput.value || titleInputMb.value).trim(),
+    notes:   bodyInput.value,
+    dueDate: dateInput.value,
+  };
+}
+
+function isEmptyFields(f) {
+  return !f.title && !f.notes.trim() && !f.dueDate;
+}
+
+function firstLine(text) {
+  const line = text.split('\n').map(l => l.trim()).find(Boolean) || '';
+  return line.length > 50 ? line.slice(0, 50) + '…' : line;
+}
+
+async function persist(s, fields) {
+  if (!s.id) {
+    if (isEmptyFields(fields)) return;
+    if (!s.creating) s.creating = api.todos.create(currentUser.name);
+    const todo = await s.creating;
+    if (!todo || !todo.id) return;
+    if (!s.id) {
+      s.id = todo.id;
+      if (!getTodo(todo.id)) todos.unshift({ ...todo });
+      if (session === s) currentId = todo.id;
+    }
+  }
+  await api.todos.update(s.id, fields);
+  const todo = getTodo(s.id);
+  if (todo) Object.assign(todo, fields, { updatedAt: new Date().toISOString() });
+}
+
+function flushSave() {
+  if (!pendingSave) return Promise.resolve();
+  clearTimeout(saveTimer);
+  const p = pendingSave;
+  pendingSave = null;
+  return persist(p.s, p.fields);
+}
+
+// 다른 할일로 이동하기 전에 호출: 대기 중인 저장을 마치고,
+// 내용이 비었으면 삭제, 제목만 비었으면 메모 첫 줄로 채운다
+function leaveSession() {
+  const s = session;
+  if (!s) return;
+  const fields = readEditor();
+
+  flushSave().then(() => {
+    if (!s.id) return;
+    if (isEmptyFields(fields)) {
+      api.todos.delete(s.id);
+    } else if (!fields.title && fields.notes.trim()) {
+      persist(s, { ...fields, title: firstLine(fields.notes) }).then(() => renderList(searchInput.value));
+    }
+  });
+
+  if (s.id && isEmptyFields(fields)) {
+    todos = todos.filter(t => t.id !== s.id);
+  }
+  session = null;
+}
+
+function createTodo() {
   if (!currentUser) return;
+  leaveSession();
 
-  const todo = await api.todos.create(currentUser.name);
-  if (!todo) return;
-
-  currentId = todo.id;
-  todos.unshift(todo);
+  session   = { id: null, creating: null };
+  currentId = null;
 
   editorEmpty.classList.add('hidden');
   editorContent.classList.remove('hidden');
@@ -175,17 +254,24 @@ async function createTodo() {
   bodyInput.value          = '';
   dateInput.value          = '';
   charCount.textContent    = '0자';
-  lastModified.textContent = '방금 전';
+  lastModified.textContent = '새 할일';
+  setSaveStatus('');
+  updateImportantButtons(false);
 
   renderList(searchInput.value);
-  (isMobile() ? titleInputMb : titleInput).focus();
   showEditor();
+  (isMobile() ? titleInputMb : titleInput).focus();
 }
 
 function openTodo(id) {
-  currentId = id;
+  if (session && session.id === id) { showEditor(); return; }
   const todo = getTodo(id);
   if (!todo) return;
+
+  leaveSession();
+  session   = { id, creating: null };
+  currentId = id;
+  setSaveStatus('');
 
   editorEmpty.classList.add('hidden');
   editorContent.classList.remove('hidden');
@@ -238,30 +324,37 @@ async function toggleDone(id) {
 }
 
 function onEditorChange() {
-  if (!currentId || !currentUser) return;
+  if (!session || !currentUser) return;
 
   const activeEl = document.activeElement;
   if (activeEl === titleInput)        titleInputMb.value = titleInput.value;
   else if (activeEl === titleInputMb) titleInput.value   = titleInputMb.value;
 
-  const title   = titleInput.value || titleInputMb.value;
-  const notes   = bodyInput.value;
-  const dueDate = dateInput.value;
+  const fields = readEditor();
+  charCount.textContent = `${fields.notes.length}자`;
 
-  charCount.textContent = `${notes.length}자`;
+  // 새 할일인데 아직 비어 있으면 저장하지 않음
+  if (!session.id && isEmptyFields(fields)) {
+    clearTimeout(saveTimer);
+    pendingSave = null;
+    setSaveStatus('');
+    return;
+  }
+
   setSaveStatus('저장 중...');
+  // 저장 대상(s)을 지금 고정해 둔다 — 0.4초 안에 다른 할일로 옮겨도 엉뚱한 할일에 저장되지 않도록
+  pendingSave = { s: session, fields };
 
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
-    await api.todos.update(currentId, { title, notes, dueDate });
-    setSaveStatus('저장됨');
-    lastModified.textContent = '방금 전';
-
-    // 로컬 todos 동기화
-    const todo = getTodo(currentId);
-    if (todo) { todo.title = title; todo.notes = notes; todo.dueDate = dueDate; }
-
-    setTimeout(() => setSaveStatus(''), 1500);
+    const s = pendingSave && pendingSave.s;
+    await flushSave();
+    renderList(searchInput.value);
+    if (s && session === s) {
+      setSaveStatus('저장됨');
+      lastModified.textContent = '방금 전';
+      setTimeout(() => { if (session === s) setSaveStatus(''); }, 1500);
+    }
   }, 400);
 }
 
@@ -273,6 +366,19 @@ function setSaveStatus(text) {
 function updateFooter(todo) {
   charCount.textContent    = `${(todo.notes || '').length}자`;
   lastModified.textContent = formatDate(todo.updatedAt);
+}
+
+function onDeleteClick() {
+  if (!session) return;
+  // 아직 서버에 저장되지 않은 새 할일은 확인 없이 닫기만 한다
+  if (!session.id) {
+    clearTimeout(saveTimer);
+    pendingSave = null;
+    closeEditor();
+    mainApp.classList.remove('editor-open');
+    return;
+  }
+  openDeleteModal(session.id);
 }
 
 function openDeleteModal(id) {
@@ -289,14 +395,18 @@ function closeDeleteModal() {
 async function confirmDelete() {
   if (!pendingDeleteId || !currentUser) return;
 
-  await api.todos.delete(pendingDeleteId);
-  todos = todos.filter(t => t.id !== pendingDeleteId);
+  const id = pendingDeleteId;
+  if (pendingSave && pendingSave.s.id === id) {
+    clearTimeout(saveTimer);
+    pendingSave = null;
+  }
 
-  if (currentId === pendingDeleteId) {
-    currentId = null;
-    editorEmpty.classList.remove('hidden');
-    editorContent.classList.add('hidden');
-    goBackToList();
+  await api.todos.delete(id);
+  todos = todos.filter(t => t.id !== id);
+
+  if (session && session.id === id) {
+    closeEditor();
+    mainApp.classList.remove('editor-open');
   }
 
   renderList(searchInput.value);
@@ -333,7 +443,7 @@ function renderList(query = '') {
 
   if (sorted.length === 0) {
     const li = document.createElement('li');
-    li.style.cssText = 'padding:24px 18px;text-align:center;color:rgba(255,255,255,0.6);font-size:13px;';
+    li.style.cssText = 'padding:24px 18px;text-align:center;color:#fff;font-size:13px;';
     li.textContent = q ? '검색 결과가 없습니다' : '할일이 없습니다';
     todoList.appendChild(li);
     return;
@@ -348,20 +458,20 @@ function renderList(query = '') {
       + (todo.important  ? ' important' : '');
     li.dataset.id = todo.id;
 
-    const title    = todo.title || '제목 없음';
+    // 제목이 없으면 메모 첫 줄로 대신 표시
+    const title    = todo.title || firstLine(todo.notes || '') || '제목 없음';
     const dueBadge = todo.dueDate
       ? `<span class="due-badge ${getDueBadgeClass(todo)}">${formatDueDate(todo.dueDate)}</span>`
       : '';
-    const authorTag = todo.authorName
-      ? `<span class="todo-item-author">✍ ${escapeHtml(todo.authorName)}</span>`
-      : '';
+    // 작성자 표시는 개인용 앱에서 의미가 없어 숨김 (authorName/authorId 데이터는 3차 담당자 기능을 위해 유지)
+    const authorTag = '';
     const starTag = todo.important
       ? `<span class="todo-item-star">⭐</span>`
       : '';
 
     li.innerHTML = `
       <div class="todo-check-wrap">
-        <input type="checkbox" class="todo-checkbox" ${todo.done ? 'checked' : ''}>
+        <input type="checkbox" class="todo-checkbox" ${todo.done ? 'checked' : ''} aria-label="완료 표시">
       </div>
       <div class="todo-item-content">
         <div class="todo-item-title">${q ? highlight(title, q) : escapeHtml(title)}</div>

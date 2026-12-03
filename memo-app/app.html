@@ -32,8 +32,8 @@
         </div>
       </div>
       <div class="header-actions">
-        <input type="text" class="search-input" id="searchInput" placeholder="할일 검색...">
-        <button class="btn-new" id="btnNew">+ 새 할일</button>
+        <input type="text" class="search-input" id="searchInput" placeholder="할일 검색..." aria-label="할일 검색">
+        <button class="btn-new hidden-mobile" id="btnNew">+ 새 할일</button>
       </div>
     </header>
 
@@ -41,8 +41,8 @@
       <button class="btn-back" id="btnBack">← 목록</button>
       <div class="toolbar-actions">
         <span class="save-status" id="saveStatusMobile"></span>
-        <button class="btn-important-mobile" id="btnImportantMobile" title="중요 표시">☆</button>
-        <button class="btn-delete-mobile" id="btnDeleteMobile">🗑️</button>
+        <button class="btn-important-mobile" id="btnImportantMobile" title="중요 표시" aria-label="중요 표시">☆</button>
+        <button class="btn-delete-mobile" id="btnDeleteMobile" title="삭제" aria-label="삭제">🗑️</button>
       </div>
     </header>
 
@@ -63,7 +63,7 @@
         </div>
         <div class="editor-content hidden" id="editorContent">
           <div class="editor-toolbar hidden-mobile">
-            <input type="text" class="title-input" id="titleInput" placeholder="할일을 입력하세요...">
+            <input type="text" class="title-input" id="titleInput" placeholder="할일을 입력하세요..." aria-label="제목">
             <div class="toolbar-actions">
               <span class="save-status" id="saveStatus"></span>
               <button class="btn-important" id="btnImportant" title="중요 표시">☆ 중요</button>
@@ -71,13 +71,13 @@
             </div>
           </div>
           <div class="mobile-title-wrap hidden-desktop">
-            <input type="text" class="title-input" id="titleInputMobile" placeholder="할일을 입력하세요...">
+            <input type="text" class="title-input" id="titleInputMobile" placeholder="할일을 입력하세요..." aria-label="제목">
           </div>
           <div class="date-wrap">
-            <label class="date-label">📅 일정</label>
+            <label class="date-label" for="dateInput">📅 일정</label>
             <input type="date" class="date-input" id="dateInput">
           </div>
-          <textarea class="body-input" id="bodyInput" placeholder="메모를 입력하세요..."></textarea>
+          <textarea class="body-input" id="bodyInput" placeholder="메모를 입력하세요..." aria-label="메모"></textarea>
           <div class="editor-footer">
             <span class="char-count" id="charCount">0자</span>
             <span class="last-modified" id="lastModified"></span>
@@ -85,6 +85,9 @@
         </div>
       </section>
     </main>
+
+    <!-- 모바일 하단 고정 새 할일 버튼 -->
+    <button class="fab-new hidden-desktop" id="btnNewFab" aria-label="새 할일">+</button>
   </div>
 
   <div class="modal-overlay hidden" id="deleteModal">
