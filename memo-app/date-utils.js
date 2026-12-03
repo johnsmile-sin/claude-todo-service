@@ -52,11 +52,29 @@ export function dueInfo(dueKey, today) {
   return { kind: 'later', days };
 }
 
-// 마감일 표시 문구 (1차 D-day 기능 전까지는 기존 표기 유지)
-export function formatDueLabel(dueKey, today) {
-  const { days } = dueInfo(dueKey, today);
-  if (days === 0) return '오늘';
-  if (days === 1) return '내일';
-  const d = fromDateKey(dueKey);
-  return `${d.getMonth() + 1}월 ${d.getDate()}일`;
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+// '12월 10일 (수)'
+export function formatDateShort(key) {
+  const d = fromDateKey(key);
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEKDAYS[d.getDay()]})`;
+}
+
+// 상대 날짜: 'D-Day' / 'D-3' / '3일 지남'
+export function formatDday(dueKey, today) {
+  const { kind, days } = dueInfo(dueKey, today);
+  if (kind === 'none')    return '';
+  if (kind === 'overdue') return `${-days}일 지남`;
+  if (kind === 'today')   return 'D-Day';
+  return `D-${days}`;
+}
+
+// 목록 배지 문구: 완료된 할일은 상대 날짜 대신 날짜만
+export function formatDueLabel(dueKey, today, { done = false } = {}) {
+  if (!dueKey) return '';
+  if (done) {
+    const d = fromDateKey(dueKey);
+    return `${d.getMonth() + 1}월 ${d.getDate()}일`;
+  }
+  return formatDday(dueKey, today);
 }

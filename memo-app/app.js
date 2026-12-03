@@ -2,10 +2,10 @@
 // 데이터 계산: todo-model.js / 날짜: date-utils.js / 상태·저장: store.js / 알림: toast.js
 
 import { api, clearToken } from './api.js';
-import { todayKey, formatDueLabel } from './date-utils.js';
+import { todayKey, formatDueLabel, formatDday, formatDateShort } from './date-utils.js';
 import {
   selectVisible, summarize, dueBadgeClass, displayTitle, firstLine, isDone,
-  statusOf, splitByDone, STATUS_LABELS,
+  statusOf, splitByDone, STATUS_LABELS, countOverdue,
 } from './todo-model.js';
 import * as store from './store.js';
 import { showToast } from './toast.js';
@@ -44,6 +44,7 @@ const btnImportantMb = document.getElementById('btnImportantMobile');
 const statusGroup   = document.getElementById('statusGroup');
 const statusHint    = document.getElementById('statusHint');
 const statusBtns    = [...statusGroup.querySelectorAll('.status-btn')];
+const dueHint       = document.getElementById('dueHint');
 
 const showError = (msg) => showToast(msg, { type: 'error' });
 store.setErrorHandler(showError);
@@ -288,6 +289,7 @@ function createTodo() {
   setSaveStatus('');
   updateImportantButtons(false);
   updateStatusControl(null);
+  updateDueHint();
 
   renderList();
   showEditor();
@@ -313,6 +315,7 @@ function openTodo(id) {
   updateFooter(todo);
   updateImportantButtons(!!todo.important);
   updateStatusControl(todo);
+  updateDueHint();
 
   renderList();
   showEditor();
@@ -327,6 +330,7 @@ function onEditorChange() {
 
   const fields = readEditor();
   charCount.textContent = `${fields.notes.length}자`;
+  updateDueHint();
 
   // 새 할일인데 아직 비어 있으면 저장하지 않음
   if (!session.id && isEmptyFields(fields)) {
@@ -350,6 +354,21 @@ function onEditorChange() {
       setTimeout(() => { if (session === s) setSaveStatus(''); }, ok ? 1500 : 4000);
     }
   }, 400);
+}
+
+// 편집 화면 날짜 옆 D-day 표시 (목록 배지와 같은 색 규칙)
+function updateDueHint() {
+  const key = dateInput.value;
+  if (!key) {
+    dueHint.className = 'due-badge hidden';
+    dueHint.textContent = '';
+    return;
+  }
+  const today = todayKey();
+  const todo  = currentId ? store.getTodo(currentId) : null;
+  const done  = todo ? isDone(todo) : false;
+  dueHint.className   = `due-badge ${dueBadgeClass({ ...(todo || {}), dueDate: key, status: done ? 'done' : 'todo' }, today)}`;
+  dueHint.textContent = done ? '완료' : formatDday(key, today);
 }
 
 function setSaveStatus(text) {
@@ -488,17 +507,20 @@ function renderList() {
   const { active, done } = splitByDone(visible);
   const sum = summarize(all);
 
+  const overdue = countOverdue(all, today);
+
   const parts = [`${active.length}개 남음`];
+  if (overdue > 0)       parts.push(`지연 ${overdue}`);
   if (sum.doing > 0)     parts.push(`진행 ${sum.doing}`);
   if (sum.hold > 0)      parts.push(`보류 ${sum.hold}`);
   if (sum.important > 0) parts.push(`⭐ ${sum.important}`);
   todoCount.textContent = parts.join(' · ');
   todoList.innerHTML = '';
 
-  // 열려 있는 할일의 상태 버튼도 최신 값으로 (다른 기기에서 바뀐 경우 등)
+  // 열려 있는 할일의 상태 버튼·D-day도 최신 값으로 (다른 기기에서 바뀐 경우, 완료 처리 등)
   if (currentId) {
     const cur = store.getTodo(currentId);
-    if (cur) updateStatusControl(cur);
+    if (cur) { updateStatusControl(cur); updateDueHint(); }
   }
 
   if (visible.length === 0) {
@@ -558,7 +580,7 @@ function todoItem(todo, { q, today }) {
     ? `<span class="status-badge status-${status}">${STATUS_LABELS[status]}</span>`
     : '';
   const dueBadge = todo.dueDate
-    ? `<span class="due-badge ${dueBadgeClass(todo, today)}">${formatDueLabel(todo.dueDate, today)}</span>`
+    ? `<span class="due-badge ${dueBadgeClass(todo, today)}" title="마감 ${formatDateShort(todo.dueDate)}">${formatDueLabel(todo.dueDate, today, { done })}</span>`
     : '';
   // 작성자 표시는 개인용 앱에서 의미가 없어 숨김 (authorName/authorId 데이터는 3차 담당자 기능을 위해 유지)
   const starTag = todo.important ? `<span class="todo-item-star">⭐</span>` : '';

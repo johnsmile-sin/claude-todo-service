@@ -485,6 +485,7 @@ body {
   color: #595959;
 }
 .due-badge.due-today    { background: #fff3cd; color: #856404; }
+.due-badge.due-soon     { background: #ffedd5; color: #9a3412; }
 .due-badge.due-overdue  { background: #ffe0e0; color: #b3261e; }
 .due-badge.due-done     { background: #e8f5e9; color: #1b5e20; }
 

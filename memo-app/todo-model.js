@@ -77,6 +77,10 @@ export function summarize(todos) {
   };
 }
 
+export function countOverdue(todos, today) {
+  return todos.filter(t => isOverdue(t, today)).length;
+}
+
 // 목록을 진행 중(완료 아님)과 완료로 나눈다 — 정렬 순서는 유지
 export function splitByDone(list) {
   const active = [], done = [];
@@ -84,11 +88,18 @@ export function splitByDone(list) {
   return { active, done };
 }
 
-// 마감일 배지 색상 구분
+// 마감일 배지 색상 규칙 (목록·편집 화면 공통)
+// 지남=빨강 / 오늘=노랑 / 1~3일=주황 / 그 이후=회색 / 완료=초록
 export function dueBadgeClass(todo, today) {
   if (isDone(todo)) return 'due-done';
   const { kind } = dueInfo(todo.dueDate, today);
   if (kind === 'overdue') return 'due-overdue';
   if (kind === 'today')   return 'due-today';
+  if (kind === 'soon')    return 'due-soon';
   return '';
+}
+
+// 지연 여부 (완료·휴지통 제외)
+export function isOverdue(todo, today) {
+  return !isDone(todo) && !isTrashed(todo) && dueInfo(todo.dueDate, today).kind === 'overdue';
 }

@@ -3,10 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  toDateKey, todayKey, addDays, diffDays, weekRange, isInRange, dueInfo, formatDueLabel,
+  toDateKey, todayKey, addDays, diffDays, weekRange, isInRange, dueInfo, formatDueLabel, formatDateShort,
 } from '../memo-app/date-utils.js';
 import {
-  statusOf, isDone, selectVisible, summarize, compareTodos, dueBadgeClass, firstLine, displayTitle, splitByDone,
+  statusOf, isDone, selectVisible, summarize, compareTodos, dueBadgeClass, firstLine, displayTitle, splitByDone, countOverdue,
 } from '../memo-app/todo-model.js';
 
 // ── 날짜 도구 (C2) ──
@@ -48,11 +48,20 @@ test('마감일 구분', () => {
   assert.equal(dueInfo('2026-12-07', today).kind, 'later');
 });
 
-test('마감일 표시 문구 (기존 표기 유지)', () => {
+test('D-day 표시 문구', () => {
   const today = '2026-12-03';
-  assert.equal(formatDueLabel('2026-12-03', today), '오늘');
-  assert.equal(formatDueLabel('2026-12-04', today), '내일');
-  assert.equal(formatDueLabel('2026-12-25', today), '12월 25일');
+  assert.equal(formatDueLabel('2026-12-03', today), 'D-Day');
+  assert.equal(formatDueLabel('2026-12-04', today), 'D-1');
+  assert.equal(formatDueLabel('2026-12-25', today), 'D-22');
+  assert.equal(formatDueLabel('2026-11-30', today), '3일 지남');
+  assert.equal(formatDueLabel('2027-01-02', today), 'D-30');           // 연도 경계
+  assert.equal(formatDueLabel('2026-11-30', today, { done: true }), '11월 30일'); // 완료는 날짜만
+  assert.equal(formatDueLabel('', today), '');
+});
+
+test('날짜 짧은 표기: 요일 포함', () => {
+  assert.equal(formatDateShort('2026-12-03'), '12월 3일 (목)');
+  assert.equal(formatDateShort('2026-12-06'), '12월 6일 (일)');
 });
 
 // ── 목록 계산 (C3) ──
@@ -126,7 +135,20 @@ test('마감 배지 색상', () => {
   assert.equal(dueBadgeClass(T({ dueDate: '2026-12-01' }), today), 'due-overdue');
   assert.equal(dueBadgeClass(T({ dueDate: '2026-12-03' }), today), 'due-today');
   assert.equal(dueBadgeClass(T({ dueDate: '2026-12-01', status: 'done' }), today), 'due-done');
+  assert.equal(dueBadgeClass(T({ dueDate: '2026-12-05' }), today), 'due-soon');
   assert.equal(dueBadgeClass(T({ dueDate: '2026-12-10' }), today), '');
+});
+
+test('지연 개수: 완료·휴지통·마감 없음 제외', () => {
+  const today = '2026-12-03';
+  const list = [
+    T({ id: 'a', dueDate: '2026-12-01' }),
+    T({ id: 'b', dueDate: '2026-12-01', status: 'done' }),
+    T({ id: 'c', dueDate: '2026-12-01', deletedAt: '2026-12-02T00:00:00Z' }),
+    T({ id: 'd', dueDate: '2026-12-01', status: 'hold' }),
+    T({ id: 'e' }),
+  ];
+  assert.equal(countOverdue(list, today), 2);
 });
 
 test('제목 표시: 제목 → 메모 첫 줄 → 제목 없음', () => {
