@@ -717,6 +717,51 @@ body {
 mark.highlight { background: #ffe066; border-radius: 3px; color: #333; padding: 0 2px; }
 .hidden { display: none !important; }
 
+/* ───── 토스트 알림 ───── */
+.toast-container {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: #1f1f2e;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+  pointer-events: auto;
+  animation: toast-in 0.2s ease-out;
+}
+.toast-error { background: #b3261e; }
+.toast-leave { opacity: 0; transform: translateY(8px); transition: opacity 0.2s, transform 0.2s; }
+.toast-action {
+  background: none;
+  border: none;
+  color: #ffd866;
+  font-size: 14px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  padding: 2px 4px;
+  white-space: nowrap;
+}
+.toast-error .toast-action { color: #fff; text-decoration: underline; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
 /* ───── 모바일 하단 고정 새 할일 버튼 ───── */
 .fab-new {
   position: fixed;
@@ -770,6 +815,7 @@ mark.highlight { background: #ffe066; border-radius: 3px; color: #333; padding: 
   .app.editor-open .fab-new       { display: none; }
 
   .todo-list { padding-bottom: 90px; } /* 하단 + 버튼에 마지막 카드가 가려지지 않도록 */
+  .toast-container { bottom: calc(92px + env(safe-area-inset-bottom)); } /* + 버튼 위에 표시 */
 
   .main { position: relative; padding: 0; gap: 0; overflow: hidden; }
 

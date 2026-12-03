@@ -1,7 +1,13 @@
-import { api, clearToken } from './api.js';
+// 할일 앱 화면 — 화면 그리기와 사용자 입력 처리
+// 데이터 계산: todo-model.js / 날짜: date-utils.js / 상태·저장: store.js / 알림: toast.js
 
-// ── 앱 상태 ──
-let todos       = [];
+import { api, clearToken } from './api.js';
+import { todayKey, formatDueLabel } from './date-utils.js';
+import { selectVisible, summarize, dueBadgeClass, displayTitle, firstLine, isDone } from './todo-model.js';
+import * as store from './store.js';
+import { showToast } from './toast.js';
+
+// ── 화면 상태 ──
 let currentId   = null;
 let currentUser = null;
 let saveTimer   = null;
@@ -9,7 +15,7 @@ let pendingSave = null;  // { s, fields } — 디바운스 대기 중인 저장
 let session     = null;  // 편집 중인 할일 { id: string|null, creating: Promise|null } — id가 null이면 아직 서버에 없는 새 할일
 let pendingDeleteId = null;
 let pollTimer   = null;
-let filterMode  = 'all'; // 'all' | 'important'
+let filterMode  = 'all'; // todo-model.js FILTERS의 키
 
 // ── DOM ──
 const loadingScreen = document.getElementById('loadingScreen');
@@ -31,6 +37,10 @@ const deleteModal   = document.getElementById('deleteModal');
 const userBadge     = document.getElementById('userBadge');
 const btnImportant  = document.getElementById('btnImportant');
 const btnImportantMb = document.getElementById('btnImportantMobile');
+
+const showError = (msg) => showToast(msg, { type: 'error' });
+store.setErrorHandler(showError);
+store.subscribe(() => renderList());
 
 // ════════════════════════════════════════
 //  초기화 — 토큰 확인 후 프로필·할일 로드
@@ -70,7 +80,7 @@ async function init() {
     loadingScreen.classList.add('hidden');
     mainApp.classList.remove('hidden');
 
-    updateTodos(todoData);
+    store.replaceFromServer(todoData);
     startPolling();
   } catch (err) {
     console.error('초기화 실패:', err);
@@ -78,19 +88,19 @@ async function init() {
   }
 }
 
-function updateTodos(data) {
-  todos = Array.isArray(data) ? data : [];
-  todos.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  renderList(searchInput.value);
-}
-
 // ── 폴링: 5초마다 할일 목록 갱신 ──
+// 편집 중(저장 대기)인 할일은 로컬 값을 유지한다 (store.replaceFromServer)
 function startPolling() {
   pollTimer = setInterval(async () => {
     try {
       const data = await api.todos.list();
-      if (Array.isArray(data)) updateTodos(data);
-      else if (data) console.error('할일 목록 갱신 실패:', data);
+      if (Array.isArray(data)) {
+        const keepLocal = new Set();
+        if (pendingSave && pendingSave.s.id) keepLocal.add(pendingSave.s.id);
+        store.replaceFromServer(data, { keepLocal });
+      } else if (data) {
+        console.error('할일 목록 갱신 실패:', data);
+      }
     } catch (err) {
       console.error('할일 목록 갱신 실패:', err);
     }
@@ -120,7 +130,7 @@ function setFilter(mode) {
   filterMode = mode;
   document.getElementById('filterAll').classList.toggle('active', mode === 'all');
   document.getElementById('filterImportant').classList.toggle('active', mode === 'important');
-  renderList(searchInput.value);
+  renderList();
 }
 
 document.getElementById('btnNew').addEventListener('click', createTodo);
@@ -138,7 +148,7 @@ titleInput.addEventListener('input', onEditorChange);
 titleInputMb.addEventListener('input', onEditorChange);
 bodyInput.addEventListener('input', onEditorChange);
 dateInput.addEventListener('change', onEditorChange);
-searchInput.addEventListener('input', () => renderList(searchInput.value));
+searchInput.addEventListener('input', () => renderList());
 
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'n') {
@@ -149,7 +159,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ════════════════════════════════════════
-//  할일 기능
+//  화면 전환
 // ════════════════════════════════════════
 function isMobile() {
   return window.innerWidth <= 767;
@@ -171,11 +181,13 @@ function closeEditor() {
   currentId = null;
   editorEmpty.classList.remove('hidden');
   editorContent.classList.add('hidden');
-  renderList(searchInput.value);
+  renderList();
 }
 
-// ── 편집 세션 ──
-// 새 할일은 내용이 처음 입력될 때 서버에 생성한다 (빈 할일이 쌓이지 않도록)
+// ════════════════════════════════════════
+//  편집 세션
+//  새 할일은 내용이 처음 입력될 때 서버에 생성한다 (빈 할일이 쌓이지 않도록)
+// ════════════════════════════════════════
 function readEditor() {
   return {
     title:   (titleInput.value || titleInputMb.value).trim(),
@@ -188,30 +200,40 @@ function isEmptyFields(f) {
   return !f.title && !f.notes.trim() && !f.dueDate;
 }
 
-function firstLine(text) {
-  const line = text.split('\n').map(l => l.trim()).find(Boolean) || '';
-  return line.length > 50 ? line.slice(0, 50) + '…' : line;
-}
-
+// 편집 내용 저장. 성공하면 true
 async function persist(s, fields) {
   if (!s.id) {
-    if (isEmptyFields(fields)) return;
+    if (isEmptyFields(fields)) return false;
     if (!s.creating) s.creating = api.todos.create(currentUser.name);
     const todo = await s.creating;
-    if (!todo || !todo.id) return;
+    if (!todo || !todo.id) {
+      s.creating = null; // 다음 입력 때 다시 시도
+      showError(todo?.message || '할일을 만들지 못했습니다');
+      return false;
+    }
     if (!s.id) {
       s.id = todo.id;
-      if (!getTodo(todo.id)) todos.unshift({ ...todo });
+      store.addLocal({ ...todo });
       if (session === s) currentId = todo.id;
     }
   }
-  await api.todos.update(s.id, fields);
-  const todo = getTodo(s.id);
-  if (todo) Object.assign(todo, fields, { updatedAt: new Date().toISOString() });
+
+  let res;
+  try {
+    res = await store.track(s.id, api.todos.update(s.id, fields));
+  } catch {
+    res = null;
+  }
+  if (!res || res.success !== true) {
+    showError(res?.message || '저장하지 못했습니다. 네트워크를 확인해 주세요');
+    return false;
+  }
+  store.patchLocal(s.id, res.updates || fields);
+  return true;
 }
 
 function flushSave() {
-  if (!pendingSave) return Promise.resolve();
+  if (!pendingSave) return Promise.resolve(true);
   clearTimeout(saveTimer);
   const p = pendingSave;
   pendingSave = null;
@@ -224,19 +246,19 @@ function leaveSession() {
   const s = session;
   if (!s) return;
   const fields = readEditor();
+  const empty  = isEmptyFields(fields);
+
+  if (s.id && empty) store.removeLocal(s.id);
 
   flushSave().then(() => {
     if (!s.id) return;
-    if (isEmptyFields(fields)) {
-      api.todos.delete(s.id);
+    if (empty) {
+      store.track(s.id, api.todos.delete(s.id));
     } else if (!fields.title && fields.notes.trim()) {
-      persist(s, { ...fields, title: firstLine(fields.notes) }).then(() => renderList(searchInput.value));
+      persist(s, { ...fields, title: firstLine(fields.notes) });
     }
   });
 
-  if (s.id && isEmptyFields(fields)) {
-    todos = todos.filter(t => t.id !== s.id);
-  }
   session = null;
 }
 
@@ -258,14 +280,14 @@ function createTodo() {
   setSaveStatus('');
   updateImportantButtons(false);
 
-  renderList(searchInput.value);
+  renderList();
   showEditor();
   (isMobile() ? titleInputMb : titleInput).focus();
 }
 
 function openTodo(id) {
   if (session && session.id === id) { showEditor(); return; }
-  const todo = getTodo(id);
+  const todo = store.getTodo(id);
   if (!todo) return;
 
   leaveSession();
@@ -280,47 +302,10 @@ function openTodo(id) {
   bodyInput.value    = todo.notes   || '';
   dateInput.value    = todo.dueDate || '';
   updateFooter(todo);
-
-  document.querySelectorAll('.todo-item').forEach(el => {
-    el.classList.toggle('active', el.dataset.id === id);
-  });
-
   updateImportantButtons(!!todo.important);
+
+  renderList();
   showEditor();
-}
-
-async function toggleImportant(id) {
-  if (!currentUser) return;
-  const todo = getTodo(id);
-  if (!todo) return;
-  const next = !todo.important;
-
-  // 로컬 즉시 반영
-  todo.important = next;
-  updateImportantButtons(next);
-
-  await api.todos.update(id, { important: next });
-}
-
-function updateImportantButtons(isImportant) {
-  const label = isImportant ? '⭐ 중요' : '☆ 중요';
-  btnImportant.textContent   = label;
-  btnImportantMb.textContent = isImportant ? '⭐' : '☆';
-  btnImportant.classList.toggle('active', isImportant);
-  btnImportantMb.classList.toggle('active', isImportant);
-}
-
-async function toggleDone(id) {
-  if (!currentUser) return;
-  const todo = getTodo(id);
-  if (!todo) return;
-  const next = !todo.done;
-
-  // 로컬 즉시 반영
-  todo.done = next;
-  renderList(searchInput.value);
-
-  await api.todos.update(id, { done: next });
 }
 
 function onEditorChange() {
@@ -347,13 +332,12 @@ function onEditorChange() {
 
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
-    const s = pendingSave && pendingSave.s;
-    await flushSave();
-    renderList(searchInput.value);
+    const s  = pendingSave && pendingSave.s;
+    const ok = await flushSave();
     if (s && session === s) {
-      setSaveStatus('저장됨');
-      lastModified.textContent = '방금 전';
-      setTimeout(() => { if (session === s) setSaveStatus(''); }, 1500);
+      setSaveStatus(ok ? '저장됨' : '저장 실패');
+      if (ok) lastModified.textContent = '방금 전';
+      setTimeout(() => { if (session === s) setSaveStatus(''); }, ok ? 1500 : 4000);
     }
   }, 400);
 }
@@ -365,9 +349,35 @@ function setSaveStatus(text) {
 
 function updateFooter(todo) {
   charCount.textContent    = `${(todo.notes || '').length}자`;
-  lastModified.textContent = formatDate(todo.updatedAt);
+  lastModified.textContent = formatRelative(todo.updatedAt);
 }
 
+// ════════════════════════════════════════
+//  할일 변경 (store.mutate: 화면 먼저 반영, 실패 시 되돌림)
+// ════════════════════════════════════════
+async function toggleImportant(id) {
+  const todo = id && store.getTodo(id);
+  if (!todo) return;
+  const next = !todo.important;
+  updateImportantButtons(next);
+  const ok = await store.mutate(id, { important: next });
+  if (!ok && currentId === id) updateImportantButtons(!next);
+}
+
+function updateImportantButtons(isImportant) {
+  btnImportant.textContent   = isImportant ? '⭐ 중요' : '☆ 중요';
+  btnImportantMb.textContent = isImportant ? '⭐' : '☆';
+  btnImportant.classList.toggle('active', isImportant);
+  btnImportantMb.classList.toggle('active', isImportant);
+}
+
+function toggleDone(id) {
+  const todo = store.getTodo(id);
+  if (!todo) return;
+  store.mutate(id, { status: isDone(todo) ? 'todo' : 'done' });
+}
+
+// ── 삭제 ──
 function onDeleteClick() {
   if (!session) return;
   // 아직 서버에 저장되지 않은 새 할일은 확인 없이 닫기만 한다
@@ -396,52 +406,49 @@ async function confirmDelete() {
   if (!pendingDeleteId || !currentUser) return;
 
   const id = pendingDeleteId;
+  closeDeleteModal();
+
   if (pendingSave && pendingSave.s.id === id) {
     clearTimeout(saveTimer);
     pendingSave = null;
   }
 
-  await api.todos.delete(id);
-  todos = todos.filter(t => t.id !== id);
-
+  const backup = store.getTodo(id);
+  store.removeLocal(id);
   if (session && session.id === id) {
     closeEditor();
     mainApp.classList.remove('editor-open');
   }
 
-  renderList(searchInput.value);
-  closeDeleteModal();
+  let res;
+  try {
+    res = await store.track(id, api.todos.delete(id));
+  } catch {
+    res = null;
+  }
+  if (!res || res.success !== true) {
+    if (backup) store.addLocal(backup);
+    showError(res?.message || '삭제하지 못했습니다');
+  }
 }
 
-function renderList(query = '') {
-  const q = query.trim().toLowerCase();
-  let base = q
-    ? todos.filter(t =>
-        (t.title || '').toLowerCase().includes(q) ||
-        (t.notes || '').toLowerCase().includes(q)
-      )
-    : todos;
+// ════════════════════════════════════════
+//  목록 그리기
+// ════════════════════════════════════════
+function renderList() {
+  const query   = searchInput.value;
+  const q       = query.trim().toLowerCase();
+  const today   = todayKey();
+  const all     = store.getTodos();
+  const visible = selectVisible(all, { query, filter: filterMode, today });
+  const { important } = summarize(all);
 
-  if (filterMode === 'important') {
-    base = base.filter(t => t.important);
-  }
-
-  const sorted = [...base].sort((a, b) => {
-    if (a.done !== b.done) return a.done ? 1 : -1;
-    if (!!a.important !== !!b.important) return a.important ? -1 : 1;
-    if (!a.dueDate && !b.dueDate) return 0;
-    if (!a.dueDate) return 1;
-    if (!b.dueDate) return -1;
-    return a.dueDate.localeCompare(b.dueDate);
-  });
-
-  const undoneCount    = sorted.filter(t => !t.done).length;
-  const importantCount = todos.filter(t => t.important && !t.done).length;
-  const importantBadge = importantCount > 0 ? ` · ⭐ ${importantCount}개` : '';
-  todoCount.textContent = `${undoneCount}개 남음 / 전체 ${sorted.length}개${importantBadge}`;
+  const undoneCount    = visible.filter(t => !isDone(t)).length;
+  const importantBadge = important > 0 ? ` · ⭐ ${important}개` : '';
+  todoCount.textContent = `${undoneCount}개 남음 / 전체 ${visible.length}개${importantBadge}`;
   todoList.innerHTML = '';
 
-  if (sorted.length === 0) {
+  if (visible.length === 0) {
     const li = document.createElement('li');
     li.style.cssText = 'padding:24px 18px;text-align:center;color:#fff;font-size:13px;';
     li.textContent = q ? '검색 결과가 없습니다' : '할일이 없습니다';
@@ -449,33 +456,29 @@ function renderList(query = '') {
     return;
   }
 
-  sorted.forEach(todo => {
+  visible.forEach(todo => {
+    const done = isDone(todo);
     const li = document.createElement('li');
-    const isActive = todo.id === currentId;
     li.className = 'todo-item'
-      + (isActive        ? ' active'    : '')
-      + (todo.done       ? ' done'      : '')
-      + (todo.important  ? ' important' : '');
+      + (todo.id === currentId ? ' active'    : '')
+      + (done                  ? ' done'      : '')
+      + (todo.important        ? ' important' : '');
     li.dataset.id = todo.id;
 
-    // 제목이 없으면 메모 첫 줄로 대신 표시
-    const title    = todo.title || firstLine(todo.notes || '') || '제목 없음';
+    const title    = displayTitle(todo);
     const dueBadge = todo.dueDate
-      ? `<span class="due-badge ${getDueBadgeClass(todo)}">${formatDueDate(todo.dueDate)}</span>`
+      ? `<span class="due-badge ${dueBadgeClass(todo, today)}">${formatDueLabel(todo.dueDate, today)}</span>`
       : '';
     // 작성자 표시는 개인용 앱에서 의미가 없어 숨김 (authorName/authorId 데이터는 3차 담당자 기능을 위해 유지)
-    const authorTag = '';
-    const starTag = todo.important
-      ? `<span class="todo-item-star">⭐</span>`
-      : '';
+    const starTag = todo.important ? `<span class="todo-item-star">⭐</span>` : '';
 
     li.innerHTML = `
       <div class="todo-check-wrap">
-        <input type="checkbox" class="todo-checkbox" ${todo.done ? 'checked' : ''} aria-label="완료 표시">
+        <input type="checkbox" class="todo-checkbox" ${done ? 'checked' : ''} aria-label="완료 표시">
       </div>
       <div class="todo-item-content">
         <div class="todo-item-title">${q ? highlight(title, q) : escapeHtml(title)}</div>
-        <div class="todo-item-meta">${dueBadge}${authorTag}</div>
+        <div class="todo-item-meta">${dueBadge}</div>
       </div>
       ${starTag}
     `;
@@ -494,30 +497,10 @@ function renderList(query = '') {
 }
 
 // ── 헬퍼 함수 ──
-function getDueBadgeClass(todo) {
-  if (todo.done) return 'due-done';
-  const today = new Date().toISOString().split('T')[0];
-  if (todo.dueDate < today) return 'due-overdue';
-  if (todo.dueDate === today) return 'due-today';
-  return '';
-}
-
-function formatDueDate(dateStr) {
-  const today = new Date().toISOString().split('T')[0];
-  if (dateStr === today) return '오늘';
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  if (dateStr === tomorrow.toISOString().split('T')[0]) return '내일';
-  return new Date(dateStr).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' });
-}
-
-function getTodo(id)  { return todos.find(t => t.id === id); }
-
-function formatDate(iso) {
+function formatRelative(iso) {
   if (!iso) return '';
   const date = new Date(iso);
-  const now  = new Date();
-  const diff = now - date;
+  const diff = Date.now() - date;
   const mins  = Math.floor(diff / 60000);
   const hours = Math.floor(diff / 3600000);
   const days  = Math.floor(diff / 86400000);

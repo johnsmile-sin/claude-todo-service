@@ -22,6 +22,11 @@ app.use(cors({
 app.use(express.json());
 app.use((req, _res, next) => { console.log(`${req.method} ${req.path}`); next(); });
 
+// 배포 확인용 (인증 불필요) — 스키마 버전이 바뀌면 새 서버가 떠 있는 것
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, schemaVersion: require('./src/lib/todo-schema').SCHEMA_VERSION });
+});
+
 app.use('/api/auth',  authRoutes);
 app.use('/api/todos', todosRoutes);
 app.use('/api/users', usersRoutes);
