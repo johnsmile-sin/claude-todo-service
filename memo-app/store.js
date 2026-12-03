@@ -15,6 +15,7 @@ let errorHandler = (msg) => console.error(msg);
 const FIELD_DEFAULTS = {
   title: '', notes: '', dueDate: '', important: false,
   status: 'todo', subtasks: null, deletedAt: null,
+  tags: null, project: null, recurrence: null,
 };
 
 // ── 구독 ──

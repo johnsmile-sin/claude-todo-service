@@ -538,8 +538,11 @@ body {
   border: 1.5px solid rgba(255,255,255,0.7);
   border-radius: 24px;
   box-shadow: 0 4px 32px rgba(0,0,0,0.12);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto; /* 입력 항목이 많아져 화면이 낮으면 편집 영역 전체를 스크롤 */
 }
+.editor-content > * { flex-shrink: 0; }
+.editor-content > .body-input { flex: 1 0 140px; }
 
 .editor-toolbar {
   display: flex;
@@ -919,6 +922,134 @@ body {
 .subtask-new::placeholder { color: #767676; }
 .subtask-new:disabled { cursor: not-allowed; opacity: 0.6; }
 
+/* ───── 프로젝트·태그 (편집 화면) ───── */
+.classify-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  padding: 12px 24px;
+  border-bottom: 1px solid #ebebeb;
+}
+.classify-wrap.disabled { opacity: 0.55; }
+.classify-field { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.classify-tags { flex: 1; min-width: 240px; }
+.project-input {
+  width: 150px;
+  padding: 6px 12px;
+  border: 1.5px solid #e0e0e0;
+  border-radius: 16px;
+  font-size: 13px;
+  font-family: inherit;
+  color: #333;
+  background: #fafafa;
+  outline: none;
+}
+.project-input:focus { border-color: #e06ff7; background: #fff; }
+.project-input::placeholder, .tag-input::placeholder { color: #767676; }
+.tag-box {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1.5px solid #e0e0e0;
+  border-radius: 16px;
+  background: #fafafa;
+  cursor: text;
+}
+.tag-box:focus-within { border-color: #e06ff7; background: #fff; }
+.tag-input {
+  flex: 1;
+  min-width: 90px;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 13px;
+  font-family: inherit;
+  color: #333;
+  padding: 3px 2px;
+}
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 2px 9px;
+  border-radius: 12px;
+  background: #ede9fe;
+  color: #5b21b6;
+  font-size: 12px;
+  font-weight: 600;
+}
+.tag-chip-x {
+  background: none;
+  border: none;
+  color: #5b21b6;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+  border-radius: 8px;
+}
+.tag-chip-x:hover { background: #ddd6fe; }
+
+/* ───── 프로젝트·태그 (목록) ───── */
+.card-project {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #595959;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: #5b21b6;
+  background: #f3f0ff;
+  border: none;
+  border-radius: 10px;
+  padding: 2px 7px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.card-tag:hover, .card-tag.active { background: #5b21b6; color: #fff; }
+.card-tag:focus-visible { outline: 2px solid #7e22ce; outline-offset: 1px; }
+
+.scope-bar { display: flex; align-items: center; gap: 8px; padding: 0 2px 4px; flex-wrap: wrap; }
+.project-filter {
+  max-width: 100%;
+  padding: 6px 12px;
+  background: rgba(0,0,0,0.18);
+  border: 1.5px solid rgba(255,255,255,0.35);
+  border-radius: 16px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+}
+.project-filter.active { background: #fff; color: #5b21b6; border-color: #fff; }
+.project-filter option { color: #333; background: #fff; }
+.project-filter:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.scope-tag {
+  padding: 6px 12px;
+  background: #fff;
+  border: none;
+  border-radius: 16px;
+  color: #5b21b6;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+.scope-tag:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
 /* ───── 일정 입력 ───── */
 .date-wrap {
   display: flex;
@@ -1159,6 +1290,8 @@ mark.highlight { background: #ffe066; border-radius: 3px; color: #333; padding: 
   .date-wrap { padding: 12px 16px; }
   .status-wrap { padding: 12px 16px; gap: 8px; }
   .subtask-wrap { padding: 12px 16px; }
+  .classify-wrap { padding: 10px 16px; }
+  .classify-tags { min-width: 100%; }
   .subtask-del { opacity: 1; } /* 터치 화면은 hover가 없으므로 항상 표시 */
   .status-btn { padding: 7px 12px; }
   .modal-box { padding: 28px 24px; min-width: 260px; }

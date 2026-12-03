@@ -7,10 +7,12 @@ import {
   selectVisible, summarize, dueBadgeClass, displayTitle, firstLine, isDone,
   statusOf, splitByDone, STATUS_LABELS, countOverdue,
   FILTERS, FILTER_LABELS, FILTER_EMPTY, filterCounts, progressOf, trashDaysLeft,
+  tagsOf, allProjects, allTags, NO_PROJECT,
 } from './todo-model.js';
 import * as store from './store.js';
 import { showToast } from './toast.js';
 import * as subtasks from './subtask-editor.js';
+import * as classify from './classify-editor.js';
 
 // ── 화면 상태 ──
 let currentId   = null;
@@ -21,6 +23,11 @@ let session     = null;  // 편집 중인 할일 { id: string|null, creating: Pr
 let pollTimer   = null;
 let filterMode  = FILTERS[localStorage.getItem('filterMode')] ? localStorage.getItem('filterMode') : 'all'; // todo-model.js FILTERS의 키 (마지막 선택 기억)
 let doneCollapsed = localStorage.getItem('doneCollapsed') !== 'false'; // 완료됨 섹션 접힘 (기본: 접힘)
+// 프로젝트·태그 범위 (필터 탭과 함께 적용, 마지막 선택 기억)
+let scope = (() => {
+  try { return { project: '', tag: '', ...JSON.parse(localStorage.getItem('scope') || '{}') }; }
+  catch { return { project: '', tag: '' }; }
+})();
 
 // ── DOM ──
 const loadingScreen = document.getElementById('loadingScreen');
@@ -51,6 +58,7 @@ const showError = (msg) => showToast(msg, { type: 'error' });
 store.setErrorHandler(showError);
 store.subscribe(() => renderList());
 subtasks.init({ notesGetter: () => bodyInput.value });
+classify.init();
 
 // ════════════════════════════════════════
 //  초기화 — 토큰 확인 후 프로필·할일 로드
@@ -152,9 +160,44 @@ function setFilter(mode) {
   filterBtns[mode].scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
+// ── 프로젝트·태그 범위 ──
+const scopeBar      = document.getElementById('scopeBar');
+const projectFilter = document.getElementById('projectFilter');
+const scopeTagBtn   = document.getElementById('scopeTag');
+
+projectFilter.addEventListener('change', () => setScope({ project: projectFilter.value }));
+scopeTagBtn.addEventListener('click', () => setScope({ tag: '' }));
+
+function setScope(patch) {
+  scope = { ...scope, ...patch };
+  localStorage.setItem('scope', JSON.stringify(scope));
+  renderList();
+}
+
+function renderScopeBar() {
+  const all = store.getTodos();
+  const projects = allProjects(all);
+  const tags = allTags(all);
+  // 선택했던 프로젝트·태그가 더 이상 없으면 해제
+  if (scope.project && scope.project !== NO_PROJECT && !projects.includes(scope.project)) scope.project = '';
+  if (scope.tag && !tags.includes(scope.tag)) scope.tag = '';
+
+  scopeBar.classList.toggle('hidden', projects.length === 0 && tags.length === 0 && !scope.tag);
+  projectFilter.classList.toggle('hidden', projects.length === 0);
+  projectFilter.innerHTML =
+    `<option value="">📁 모든 프로젝트</option>` +
+    projects.map(p => `<option value="${escapeHtml(p)}">📁 ${escapeHtml(p)}</option>`).join('') +
+    `<option value="${NO_PROJECT}">📁 프로젝트 없음</option>`;
+  projectFilter.value = scope.project;
+  projectFilter.classList.toggle('active', !!scope.project);
+
+  scopeTagBtn.classList.toggle('hidden', !scope.tag);
+  scopeTagBtn.textContent = scope.tag ? `#${scope.tag} ×` : '';
+}
+
 // 탭 이름 + 개수 갱신 (renderList에서 호출)
 function renderFilterTabs(today) {
-  const counts = filterCounts(store.getTodos(), today);
+  const counts = filterCounts(store.getTodos(), today, scope);
   for (const [key, btn] of Object.entries(filterBtns)) {
     const on = key === filterMode;
     btn.classList.toggle('active', on);
@@ -369,6 +412,7 @@ function createTodo() {
   updateStatusControl(null);
   updateDueHint();
   subtasks.open(null);
+  classify.open(null);
 
   renderList();
   showEditor();
@@ -396,6 +440,7 @@ function openTodo(id) {
   updateStatusControl(todo);
   updateDueHint();
   subtasks.open(todo);
+  classify.open(todo);
 
   renderList();
   showEditor();
@@ -602,7 +647,7 @@ function renderList() {
   const q       = query.trim().toLowerCase();
   const today   = todayKey();
   const all     = store.getTodos();
-  const visible = selectVisible(all, { query, filter: filterMode, today });
+  const visible = selectVisible(all, { query, filter: filterMode, today, scope });
   const { active, done } = splitByDone(visible);
   const sum = summarize(all);
 
@@ -627,9 +672,10 @@ function renderList() {
       mainApp.classList.remove('editor-open');
       return;
     }
-    if (cur) { updateStatusControl(cur); updateDueHint(); subtasks.attach(cur); }
+    if (cur) { updateStatusControl(cur); updateDueHint(); subtasks.attach(cur); classify.attach(cur); }
   }
 
+  renderScopeBar();
   renderFilterTabs(today);
 
   if (visible.length === 0) {
@@ -729,6 +775,11 @@ function todoItem(todo, { q, today }) {
 
   const title    = displayTitle(todo);
   // 대기(기본)·완료(체크박스로 표시)는 배지 생략, 진행·보류만 표시
+  const projectTag = todo.project ? `<span class="card-project">📁 ${escapeHtml(todo.project)}</span>` : '';
+  // 태그를 누르면 그 태그로 묶어 보기
+  const tagChips = tagsOf(todo)
+    .map(t => `<button type="button" class="card-tag${scope.tag === t ? ' active' : ''}" data-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`)
+    .join('');
   const statusBadge = (status === 'doing' || status === 'hold')
     ? `<span class="status-badge status-${status}">${STATUS_LABELS[status]}</span>`
     : '';
@@ -753,7 +804,7 @@ function todoItem(todo, { q, today }) {
     </div>
     <div class="todo-item-content">
       <div class="todo-item-title">${q ? highlight(title, q) : escapeHtml(title)}</div>
-      <div class="todo-item-meta">${statusBadge}${dueBadge}</div>
+      <div class="todo-item-meta">${statusBadge}${dueBadge}${projectTag}${tagChips}</div>
       ${progress}
     </div>
     ${starTag}
@@ -763,6 +814,11 @@ function todoItem(todo, { q, today }) {
     e.stopPropagation();
     toggleDone(todo.id);
   });
+  li.querySelectorAll('.card-tag').forEach(btn => btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const tag = btn.dataset.tag;
+    setScope({ tag: scope.tag === tag ? '' : tag });
+  }));
   li.addEventListener('click', (e) => {
     if (e.target.classList.contains('todo-checkbox')) return;
     openTodo(todo.id);

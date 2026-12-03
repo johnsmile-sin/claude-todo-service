@@ -7,6 +7,9 @@ const {
   isTrashExpired,
   validateUpdate,
   newTodo,
+  nextDueDate,
+  buildNextInstance,
+  todayKeyKST,
 } = require('../src/lib/todo-schema');
 
 const NOW = new Date('2026-12-03T05:00:00.000Z');
@@ -118,6 +121,68 @@ test('검증: deletedAt — 휴지통 이동과 복원', () => {
   assert.equal(validateUpdate({ deletedAt: NOW.toISOString() }, {}, NOW).deletedAt, NOW.toISOString());
   assert.equal(validateUpdate({ deletedAt: null }, {}, NOW).deletedAt, null);
   assert.throws(() => validateUpdate({ deletedAt: 'yesterday' }, {}, NOW), ValidationError);
+});
+
+// ── 태그·프로젝트 (2차) ──
+test('태그: # 제거, 공백·중복 제거, 비면 null', () => {
+  assert.deepEqual(validateUpdate({ tags: ['#업무', ' 업무 ', '개인', ''] }, {}, NOW).tags, ['업무', '개인']);
+  assert.equal(validateUpdate({ tags: [] }, {}, NOW).tags, null);
+  assert.throws(() => validateUpdate({ tags: 'a' }, {}, NOW), ValidationError);
+  assert.throws(() => validateUpdate({ tags: ['a'.repeat(21)] }, {}, NOW), ValidationError);
+  assert.throws(() => validateUpdate({ tags: Array.from({ length: 11 }, (_, i) => `t${i}`) }, {}, NOW), ValidationError);
+});
+
+test('프로젝트: 공백 정리, 빈 값은 null', () => {
+  assert.equal(validateUpdate({ project: '  신제품  ' }, {}, NOW).project, '신제품');
+  assert.equal(validateUpdate({ project: '' }, {}, NOW).project, null);
+  assert.throws(() => validateUpdate({ project: 3 }, {}, NOW), ValidationError);
+});
+
+// ── 반복 (2차) ──
+test('반복 설정 검증', () => {
+  assert.deepEqual(validateUpdate({ recurrence: { freq: 'weekly' } }, {}, NOW).recurrence, { freq: 'weekly', interval: 1 });
+  assert.deepEqual(validateUpdate({ recurrence: { freq: 'weekdays', interval: 5 } }, {}, NOW).recurrence, { freq: 'weekdays', interval: 1 });
+  assert.equal(validateUpdate({ recurrence: null }, {}, NOW).recurrence, null);
+  assert.throws(() => validateUpdate({ recurrence: { freq: 'yearly' } }, {}, NOW), ValidationError);
+  assert.throws(() => validateUpdate({ recurrence: { freq: 'daily', interval: 0 } }, {}, NOW), ValidationError);
+});
+
+test('다음 마감일: 매일/평일/매주/매월(말일 보정)', () => {
+  const now = new Date('2026-12-03T05:00:00Z'); // KST 12/3 (목)
+  assert.equal(nextDueDate('2026-12-03', { freq: 'daily', interval: 1 }, now), '2026-12-04');
+  assert.equal(nextDueDate('2026-12-04', { freq: 'weekdays', interval: 1 }, now), '2026-12-07'); // 금 → 월
+  assert.equal(nextDueDate('2026-12-03', { freq: 'weekly', interval: 2 }, now), '2026-12-17');
+  assert.equal(nextDueDate('2027-01-31', { freq: 'monthly', interval: 1 }, now), '2027-02-28');
+  assert.equal(nextDueDate('2026-12-31', { freq: 'monthly', interval: 1 }, now), '2027-01-31');
+});
+
+test('다음 마감일: 오래 밀린 반복은 오늘 이후로 건너뜀, 마감일 없으면 오늘 기준', () => {
+  const now = new Date('2026-12-03T05:00:00Z');
+  assert.equal(nextDueDate('2026-11-01', { freq: 'weekly', interval: 1 }, now), '2026-12-06');
+  assert.equal(nextDueDate('', { freq: 'daily', interval: 1 }, now), '2026-12-04');
+});
+
+test('KST 오늘: UTC 15시 이후는 다음 날', () => {
+  assert.equal(todayKeyKST(new Date('2026-12-03T14:59:00Z')), '2026-12-03');
+  assert.equal(todayKeyKST(new Date('2026-12-03T15:00:00Z')), '2026-12-04');
+});
+
+test('다음 회차: 내용 복사, 하위 할일 체크 해제, 상태는 대기', () => {
+  const now = new Date('2026-12-03T05:00:00Z');
+  const done = {
+    title: '주간 회의', notes: '안건', important: true, status: 'done', done: true,
+    dueDate: '2026-12-03', recurrence: { freq: 'weekly', interval: 1 }, tags: ['업무'], project: '팀',
+    subtasks: { a: { title: '자료', done: true, order: 0 } }, authorName: '홍길동',
+  };
+  const next = buildNextInstance(done, { authorId: 'u1' }, now);
+  assert.equal(next.title, '주간 회의');
+  assert.equal(next.status, 'todo');
+  assert.equal(next.done, false);
+  assert.equal(next.dueDate, '2026-12-10');
+  assert.deepEqual(next.subtasks, { a: { title: '자료', done: false, order: 0 } });
+  assert.deepEqual(next.tags, ['업무']);
+  assert.equal(next.project, '팀');
+  assert.ok(!('completedAt' in next) && !('nextSpawnedId' in next));
 });
 
 // ── 생성 ──

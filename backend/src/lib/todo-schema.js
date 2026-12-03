@@ -14,6 +14,9 @@ const LIMITS = {
   notes:        20000,
   subtasks:     100,
   subtaskTitle: 200,
+  tags:         10,
+  tag:          20,
+  project:      30,
 };
 
 // ── 이전 ──
@@ -79,6 +82,90 @@ function checkSubtasks(v) {
   return out;
 }
 
+// ── 태그·프로젝트 (2차) ──
+// 태그: 문자열 배열 (최대 10개, 각 20자, 앞의 '#' 제거, 중복 제거). 빈 배열이면 null(필드 삭제)
+function checkTags(v) {
+  if (v === null) return null;
+  if (!Array.isArray(v)) throw new ValidationError('tags는 배열이어야 합니다');
+  const out = [];
+  for (const raw of v) {
+    if (typeof raw !== 'string') throw new ValidationError('태그는 문자열이어야 합니다');
+    const tag = raw.trim().replace(/^#+/, '').trim();
+    if (!tag) continue;
+    if (tag.length > LIMITS.tag) throw new ValidationError(`태그는 ${LIMITS.tag}자 이하여야 합니다`);
+    if (!out.includes(tag)) out.push(tag);
+  }
+  if (out.length > LIMITS.tags) throw new ValidationError(`태그는 ${LIMITS.tags}개까지 가능합니다`);
+  return out.length ? out : null;
+}
+
+// ── 반복 (2차) ──
+// recurrence = { freq: 'daily'|'weekdays'|'weekly'|'monthly', interval: 1~30 } 또는 null(반복 해제)
+const FREQS = ['daily', 'weekdays', 'weekly', 'monthly'];
+
+function checkRecurrence(v) {
+  if (v === null) return null;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new ValidationError('recurrence 형식이 올바르지 않습니다');
+  if (!FREQS.includes(v.freq)) throw new ValidationError(`반복 주기는 ${FREQS.join('/')} 중 하나여야 합니다`);
+  const interval = v.interval === undefined ? 1 : v.interval;
+  if (!Number.isInteger(interval) || interval < 1 || interval > 30) throw new ValidationError('반복 간격은 1~30 사이여야 합니다');
+  return { freq: v.freq, interval: v.freq === 'weekdays' ? 1 : interval };
+}
+
+// 날짜 키 계산 (UTC 기준 연산 — 날짜만 다루므로 시간대 영향 없음)
+const keyToUTC = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+const utcToKey = (dt) => dt.toISOString().slice(0, 10);
+
+// 사용자 시간대(한국, UTC+9) 기준 오늘
+function todayKeyKST(now = new Date()) {
+  return utcToKey(new Date(now.getTime() + 9 * 3600 * 1000));
+}
+
+function addRecurrence(key, { freq, interval }) {
+  const d = keyToUTC(key);
+  if (freq === 'daily') {
+    d.setUTCDate(d.getUTCDate() + interval);
+  } else if (freq === 'weekdays') {
+    do { d.setUTCDate(d.getUTCDate() + 1); } while ([0, 6].includes(d.getUTCDay()));
+  } else if (freq === 'weekly') {
+    d.setUTCDate(d.getUTCDate() + 7 * interval);
+  } else if (freq === 'monthly') {
+    // 31일 → 다음 달 말일처럼, 없는 날짜는 그 달 마지막 날로
+    const day = d.getUTCDate();
+    d.setUTCDate(1);
+    d.setUTCMonth(d.getUTCMonth() + interval);
+    const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+    d.setUTCDate(Math.min(day, last));
+  }
+  return utcToKey(d);
+}
+
+// 다음 회차 마감일: 기준일(마감일, 없으면 오늘)에서 한 주기 뒤.
+// 오래 밀린 반복 할일이면 오늘 이후가 될 때까지 건너뛴다.
+function nextDueDate(dueKey, recurrence, now = new Date()) {
+  const today = todayKeyKST(now);
+  let next = addRecurrence(dueKey || today, recurrence);
+  for (let i = 0; next < today && i < 1000; i++) next = addRecurrence(next, recurrence);
+  return next;
+}
+
+// 완료된 반복 할일에서 다음 회차 할일을 만든다 (하위 할일은 체크 해제해서 복사)
+function buildNextInstance(todo, { authorId }, now = new Date()) {
+  const next = newTodo({ authorName: todo.authorName, authorId }, now);
+  next.title      = todo.title || '';
+  next.notes      = todo.notes || '';
+  next.important  = !!todo.important;
+  next.dueDate    = nextDueDate(todo.dueDate, todo.recurrence, now);
+  next.recurrence = todo.recurrence;
+  if (todo.tags)    next.tags = todo.tags;
+  if (todo.project) next.project = todo.project;
+  if (todo.subtasks) {
+    next.subtasks = {};
+    for (const [id, s] of Object.entries(todo.subtasks)) next.subtasks[id] = { ...s, done: false };
+  }
+  return next;
+}
+
 // 클라이언트가 보낸 수정 내용을 검증하고, 서버가 관리하는 값(done/completedAt/updatedAt)을 맞춰 넣는다.
 // current: DB의 현재 할일 (completedAt 유지 판단용), now: 테스트용 시각 주입
 function validateUpdate(body, current = {}, now = new Date()) {
@@ -86,7 +173,8 @@ function validateUpdate(body, current = {}, now = new Date()) {
     throw new ValidationError('요청 형식이 올바르지 않습니다');
   }
 
-  const allowed = ['title', 'notes', 'dueDate', 'important', 'done', 'status', 'subtasks', 'deletedAt'];
+  const allowed = ['title', 'notes', 'dueDate', 'important', 'done', 'status', 'subtasks', 'deletedAt',
+                   'tags', 'project', 'recurrence'];
   const unknown = Object.keys(body).filter(k => !allowed.includes(k));
   if (unknown.length) throw new ValidationError(`수정할 수 없는 항목입니다: ${unknown.join(', ')}`);
 
@@ -102,6 +190,14 @@ function validateUpdate(body, current = {}, now = new Date()) {
     out.important = body.important;
   }
   if ('subtasks' in body)  out.subtasks = checkSubtasks(body.subtasks);
+  if ('tags' in body)      out.tags = checkTags(body.tags);
+  if ('project' in body) {
+    if (body.project !== null && typeof body.project !== 'string') throw new ValidationError('프로젝트는 문자열이어야 합니다');
+    const p = (body.project || '').trim();
+    if (p.length > LIMITS.project) throw new ValidationError(`프로젝트 이름은 ${LIMITS.project}자 이하여야 합니다`);
+    out.project = p || null;
+  }
+  if ('recurrence' in body) out.recurrence = checkRecurrence(body.recurrence);
   if ('deletedAt' in body) {
     if (body.deletedAt !== null && !isIsoTime(body.deletedAt)) throw new ValidationError('deletedAt 형식이 올바르지 않습니다');
     out.deletedAt = body.deletedAt; // null이면 휴지통에서 복원
@@ -157,4 +253,7 @@ module.exports = {
   isTrashExpired,
   validateUpdate,
   newTodo,
+  nextDueDate,
+  buildNextInstance,
+  todayKeyKST,
 };

@@ -50,6 +50,11 @@
       <aside class="sidebar" id="sidebar">
         <!-- 필터 탭은 app.js가 todo-model.js의 FILTERS로 그린다 -->
         <div class="filter-tabs" id="filterTabs" role="group" aria-label="목록 필터"></div>
+        <!-- 프로젝트·태그로 묶어 보기 (프로젝트나 태그가 하나라도 있을 때만 표시) -->
+        <div class="scope-bar hidden" id="scopeBar">
+          <select class="project-filter" id="projectFilter" aria-label="프로젝트로 묶어 보기"></select>
+          <button type="button" class="scope-tag hidden" id="scopeTag" aria-label="태그 필터 해제"></button>
+        </div>
         <div class="todo-count" id="todoCount">0개의 할일</div>
         <ul class="todo-list" id="todoList"></ul>
       </aside>
@@ -80,6 +85,20 @@
               <button type="button" class="status-btn" data-status="done"  aria-pressed="false">완료</button>
             </div>
             <span class="status-hint hidden" id="statusHint">제목을 입력하면 선택할 수 있어요</span>
+          </div>
+          <div class="classify-wrap" id="classifyWrap">
+            <div class="classify-field">
+              <label class="date-label" for="projectInput">📁 프로젝트</label>
+              <input type="text" class="project-input" id="projectInput" list="projectOptions" maxlength="30" placeholder="없음" autocomplete="off">
+              <datalist id="projectOptions"></datalist>
+            </div>
+            <div class="classify-field classify-tags">
+              <label class="date-label" for="tagInput">🏷 태그</label>
+              <div class="tag-box" id="tagBox">
+                <input type="text" class="tag-input" id="tagInput" list="tagOptions" maxlength="20" placeholder="입력 후 Enter" autocomplete="off">
+              </div>
+              <datalist id="tagOptions"></datalist>
+            </div>
           </div>
           <div class="date-wrap">
             <label class="date-label" for="dateInput">📅 일정</label>

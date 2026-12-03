@@ -8,7 +8,50 @@ import {
 import {
   statusOf, isDone, selectVisible, summarize, compareTodos, dueBadgeClass, firstLine, displayTitle, splitByDone, countOverdue, filterCounts,
   subtaskList, subtaskMap, progressOf, parseListItems, trashDaysLeft,
+  tagsOf, normalizeTag, allTags, allProjects, matchesScope, NO_PROJECT,
 } from '../memo-app/todo-model.js';
+
+// ── 태그·프로젝트 (2차-1) ──
+test('태그: Firebase 배열/객체 형식 모두 읽기, 정규화', () => {
+  assert.deepEqual(tagsOf({ tags: ['a', 'b'] }), ['a', 'b']);
+  assert.deepEqual(tagsOf({ tags: { 0: 'a', 1: 'b' } }), ['a', 'b']);
+  assert.deepEqual(tagsOf({}), []);
+  assert.equal(normalizeTag('  ##업무 '), '업무');
+});
+
+test('태그·프로젝트 목록: 사용 빈도순, 휴지통 제외', () => {
+  const list = [
+    { tags: ['개인'], project: 'B' },
+    { tags: ['업무', '개인'], project: 'A' },
+    { tags: ['업무'], project: 'A' },
+    { tags: ['업무'], project: 'C', deletedAt: '2026-12-01T00:00:00Z' },
+  ];
+  assert.deepEqual(allTags(list), ['개인', '업무']); // 2:2 동률 → 가나다순
+  assert.deepEqual(allProjects(list), ['A', 'B']);
+});
+
+test('범위: 프로젝트·프로젝트 없음·태그', () => {
+  const a = { project: 'A', tags: ['업무'] };
+  const none = { tags: [] };
+  assert.equal(matchesScope(a, { project: 'A' }), true);
+  assert.equal(matchesScope(a, { project: 'B' }), false);
+  assert.equal(matchesScope(none, { project: NO_PROJECT }), true);
+  assert.equal(matchesScope(a, { project: NO_PROJECT }), false);
+  assert.equal(matchesScope(a, { tag: '업무' }), true);
+  assert.equal(matchesScope(none, { tag: '업무' }), false);
+});
+
+test('검색: #태그는 태그만, 일반 검색은 프로젝트·태그 포함', () => {
+  const list = [
+    { id: 'a', title: '업무 정리', tags: [] },
+    { id: 'b', title: '보고서', tags: ['업무'] },
+    { id: 'c', title: '기획', project: '신제품' },
+  ];
+  const ids = (query) => selectVisible(list, { query, today: '2026-12-03' }).map(t => t.id).sort();
+  assert.deepEqual(ids('#업무'), ['b']);
+  assert.deepEqual(ids('업무'), ['a', 'b']);
+  assert.deepEqual(ids('신제품'), ['c']);
+});
 
 // ── 휴지통 (1차-5) ──
 test('휴지통 탭: 휴지통 항목만, 최근 삭제 순', () => {

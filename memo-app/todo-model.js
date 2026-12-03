@@ -66,7 +66,8 @@ export const FILTER_EMPTY = {
 };
 
 // 탭에 표시할 개수: 완료 탭은 완료 개수, 휴지통은 휴지통 개수, 나머지는 '남은(미완료)' 개수
-export function filterCounts(todos, today) {
+export function filterCounts(todos, today, scope = {}) {
+  todos = todos.filter(t => matchesScope(t, scope));
   const live = todos.filter(t => !isTrashed(t));
   const ctx = { today };
   const out = {};
@@ -79,9 +80,56 @@ export function filterCounts(todos, today) {
 
 export function matchesQuery(todo, q) {
   if (!q) return true;
+  // '#업무'처럼 검색하면 태그만 찾는다
+  if (q.startsWith('#') && q.length > 1) {
+    const tq = q.slice(1);
+    return tagsOf(todo).some(t => t.toLowerCase().includes(tq));
+  }
   return (todo.title || '').toLowerCase().includes(q) ||
          (todo.notes || '').toLowerCase().includes(q) ||
+         (todo.project || '').toLowerCase().includes(q) ||
+         tagsOf(todo).some(t => t.toLowerCase().includes(q)) ||
          subtaskList(todo).some(s => s.title.toLowerCase().includes(q));
+}
+
+// ── 태그·프로젝트 (2차) ──
+export const TAG_LIMIT = 10;
+export const TAG_MAX = 20;
+export const PROJECT_MAX = 30;
+
+// Firebase는 배열을 객체({0:'a',1:'b'})로 돌려줄 수 있어 둘 다 처리
+export function tagsOf(todo) {
+  const t = todo && todo.tags;
+  if (!t) return [];
+  return (Array.isArray(t) ? t : Object.values(t)).filter(x => typeof x === 'string' && x);
+}
+
+export function normalizeTag(raw) {
+  return String(raw || '').trim().replace(/^#+/, '').trim().slice(0, TAG_MAX);
+}
+
+// 사용 빈도순 (같으면 가나다순)
+function rankByUse(values) {
+  const count = new Map();
+  values.forEach(v => count.set(v, (count.get(v) || 0) + 1));
+  return [...count.keys()].sort((a, b) => (count.get(b) - count.get(a)) || a.localeCompare(b, 'ko'));
+}
+
+export function allTags(todos) {
+  return rankByUse(todos.filter(t => !isTrashed(t)).flatMap(tagsOf));
+}
+
+export function allProjects(todos) {
+  return rankByUse(todos.filter(t => !isTrashed(t) && t.project).map(t => t.project));
+}
+
+// 프로젝트·태그 범위 (필터 탭과 함께 적용). project: '' = 전체, '__none__' = 프로젝트 없음
+export const NO_PROJECT = '__none__';
+export function matchesScope(todo, { project = '', tag = '' } = {}) {
+  if (project === NO_PROJECT && todo.project) return false;
+  if (project && project !== NO_PROJECT && todo.project !== project) return false;
+  if (tag && !tagsOf(todo).includes(tag)) return false;
+  return true;
 }
 
 // ── 하위 할일 ──
@@ -139,13 +187,14 @@ export function compareTodos(a, b) {
   return (b.createdAt || '').localeCompare(a.createdAt || '');
 }
 
-export function selectVisible(todos, { query = '', filter = 'all', today }) {
+export function selectVisible(todos, { query = '', filter = 'all', today, scope = {} }) {
   const q   = query.trim().toLowerCase();
   const fn  = FILTERS[filter] || FILTERS.all;
   const ctx = { today };
   const inTrash = filter === 'trash';
   const list = todos
     .filter(t => (inTrash ? isTrashed(t) : !isTrashed(t)))
+    .filter(t => matchesScope(t, scope))
     .filter(t => matchesQuery(t, q))
     .filter(t => fn(t, ctx));
   // 휴지통은 최근에 지운 순, 나머지는 일반 정렬

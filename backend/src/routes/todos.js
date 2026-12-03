@@ -8,6 +8,7 @@ const {
   isTrashExpired,
   validateUpdate,
   newTodo,
+  buildNextInstance,
 } = require('../lib/todo-schema');
 
 router.use(authMiddleware);
@@ -84,7 +85,25 @@ router.patch('/:id', async (req, res) => {
 
     const updates = validateUpdate(req.body, current || {});
     await dbRequest('PATCH', path, updates, req.idToken);
-    res.json({ success: true, updates });
+
+    // 반복 할일을 완료하면 다음 회차를 만든다 (한 번만 — 완료 해제 후 다시 완료해도 중복 생성 안 함)
+    let spawned = null;
+    const merged = { ...(current || {}), ...updates };
+    if (changesStatus && updates.status === 'done' && current.status !== 'done' &&
+        merged.recurrence && !current.nextSpawnedId && !merged.deletedAt) {
+      try {
+        const next   = buildNextInstance(merged, { authorId: req.uid });
+        const result = await dbRequest('POST', `/todos/${req.uid}`, next, req.idToken);
+        await dbRequest('PATCH', path, { nextSpawnedId: result.name }, req.idToken);
+        updates.nextSpawnedId = result.name;
+        spawned = { id: result.name, ...next };
+      } catch (err) {
+        // 완료 처리 자체는 성공했으므로 응답은 성공으로, 다음 회차 생성 실패만 기록
+        console.error('[todos recurrence]', err.message);
+      }
+    }
+
+    res.json({ success: true, updates, spawned });
   } catch (err) {
     if (err instanceof ValidationError) return res.status(400).json({ message: err.message });
     console.error('[todos PATCH]', err.message);
