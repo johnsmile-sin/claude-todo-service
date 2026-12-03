@@ -1,7 +1,30 @@
 # MY TODO — 할일 관리 앱
 
-Firebase 기반 할일 관리 웹 앱입니다.  
-회원가입·로그인 후 개인 할일을 추가·완료·삭제할 수 있으며, 데이터는 Render에 배포된 백엔드 서버를 거쳐 Firebase Realtime Database에 저장됩니다.
+체크만 하는 할일 앱에서 **진행을 관리하는 앱**으로 확장한 웹 서비스입니다.
+상태 단계, D-day, 하위 할일, 칸반 보드, 반복 할일, 주간 리포트, 팀 공유까지 지원합니다.
+
+- 프론트엔드: https://memo-app-nu-eight.vercel.app (Vercel)
+- 백엔드: https://claude-todo-service.onrender.com (Render)
+- 데이터: Firebase Authentication + Realtime Database
+
+> 최종 갱신: 2026-12-03 — 0단계(공통 기반)부터 3차(팀 공간)까지 반영
+
+---
+
+## 목차
+
+1. [주요 기능](#주요-기능)
+2. [시스템 구조](#시스템-구조)
+3. [API 엔드포인트](#api-엔드포인트)
+4. [데이터 구조](#데이터-구조)
+5. [파일 구조](#파일-구조)
+6. [설정 (Firebase · Render)](#설정)
+7. [테스트](#테스트)
+8. [배포](#배포)
+9. [로컬 실행](#로컬-실행)
+10. [문제 해결](#문제-해결)
+11. [로드맵 진행 현황](#로드맵-진행-현황)
+12. [작업 기록 (2026-12-03)](#작업-기록-2026-12-03)
 
 ---
 
@@ -10,61 +33,60 @@ Firebase 기반 할일 관리 웹 앱입니다.
 ### 인증
 | 기능 | 설명 |
 |------|------|
-| 회원가입 | 소속·이름·아이디(이메일)·비밀번호 입력 후 가입 |
-| 로그인 | 이메일 + 비밀번호 인증 (Firebase Authentication) |
+| 회원가입 | 소속·이름·아이디(이메일)·비밀번호 |
+| 로그인 | 이메일 + 비밀번호. 틀리면 "아이디 또는 비밀번호가 틀렸습니다" 안내 |
 | 비밀번호 찾기 | 가입 이메일로 재설정 링크 발송 |
-| 유저 바 | 상단에 소속·이름(이메일) 표시 + 로그아웃 버튼 |
 
-### 할일 관리
+### 할일 작성
 | 기능 | 설명 |
 |------|------|
-| 할일 추가 | 제목·일정(날짜)·메모 입력 |
-| 완료 체크 | 체크박스 클릭 → 취소선 + 흐림 처리 |
-| ⭐ 중요 표시 | 에디터에서 중요 토글 → 황금색 테두리 강조 |
-| 중요 필터 | `전체` / `⭐ 중요` 탭으로 목록 필터링 |
-| 할일 삭제 | 확인 모달 후 삭제 |
-| 작성자 표시 | 각 할일 카드에 작성자 이름 표시 |
-| 자동 저장 | 입력 후 400ms 디바운스 자동 저장 |
+| 새 할일 | 첫 입력이 있을 때 저장. 비운 채 나가면 자동 삭제, 제목이 없으면 메모 첫 줄로 채움 |
+| 자동 저장 | 입력 후 0.4초 모아서 저장. 저장 대상을 고정해 다른 할일로 옮겨도 엉뚱한 곳에 저장되지 않음 |
+| 상태 단계 | 대기 / 진행 / 보류 / 완료. 완료 시각을 기록(주간 리포트에 사용) |
+| 마감일 · D-day | `D-3`, `D-Day`, `3일 지남`. 색 규칙: 지남=빨강 / 오늘=노랑 / 1~3일=주황 / 이후=회색 / 완료=초록 |
+| 반복 | 매일 / 평일 / 매주 / 2주마다 / 매월. 완료하면 서버가 다음 회차 자동 생성(마감일 기준, 월말 보정) |
+| 하위 할일 | 체크리스트 + 진행률 막대. Enter로 추가, 빈 항목 Backspace로 삭제 |
+| 메모에서 가져오기 | 메모의 번호·글머리·체크박스 목록을 하위 할일로 변환 |
+| 프로젝트 · 태그 | 프로젝트 1개 + 태그 최대 10개. 기존 이름 자동완성 |
+| ⭐ 중요 | 중요 표시, 목록 위쪽 정렬 |
 
-### 정렬 · 필터
+### 목록 · 보기
 | 기능 | 설명 |
 |------|------|
-| 자동 정렬 | ⭐ 중요 → 일반 (마감일 순) → 완료 항목 순 |
-| 마감일 배지 | 오늘(노란색) / 기한 초과(빨간색) / 완료(초록색) |
-| 중요 카운트 | 헤더에 `N개 남음 · ⭐ K개` 표시 |
-| 검색 | 제목·메모 키워드 실시간 검색 + 하이라이트 |
+| 스마트 필터 | 전체 / ⭐ 중요 / 오늘 / 이번 주(월~일) / 지연 / 완료 / 🗑 휴지통. 탭마다 개수 |
+| 프로젝트 · 태그로 묶어 보기 | 프로젝트 선택 상자, 카드의 #태그 클릭 |
+| 검색 | 제목·메모·하위 할일·프로젝트·태그. `#태그`로 검색하면 태그만 |
+| 정렬 | 대기·진행 → 보류 → 완료, 그 안에서 중요 → 마감일 → 최근 생성 |
+| 완료됨 섹션 | 완료 항목은 하단 접이식 섹션(접힘 상태 기억) |
+| 칸반 보드 | '☰ 목록 / ▦ 보드' 전환. 4열 사이를 끌어다 놓아 상태 변경, 편집은 오른쪽 서랍 |
+| 상단 요약 | `N개 남음 · 지연 · 진행 · 보류 · ⭐` |
 
-### 기술
+### 삭제 · 되돌리기
 | 기능 | 설명 |
 |------|------|
-| 동기화 | 5초마다 백엔드에서 할일 목록을 다시 불러와 반영 (폴링) |
-| 반응형 | 데스크탑·태블릿·모바일 지원 |
+| 휴지통 | '⋯' 메뉴 → 휴지통으로 이동 + "되돌리기" 알림. 30일 보관 후 자동 정리 |
+| 영구 삭제 | 휴지통 탭에서만, 확인 창을 거침 |
+| Ctrl+Z | 입력창 밖에서 마지막 변경(상태 변경·휴지통 이동·담당자 변경) 되돌리기 |
 
----
+### 리포트 · 알림
+| 기능 | 설명 |
+|------|------|
+| 📊 주간 리포트 | 완료 수(지난주 대비), 마감 완료율, 기한 내 완료율, 연속 달성일, 요일별·최근 8주 막대 차트, 표 보기 |
+| 🔔 마감 알림 | 마감 전날·당일·지연을 할일마다 하루 한 번. **앱이 열려 있을 때만** 동작 |
 
-## 개발 언어
+### 팀 공간 (3차)
+| 기능 | 설명 |
+|------|------|
+| 공간 전환 | 왼쪽 위 선택 상자: 👤 내 할일 / 👥 팀 |
+| 팀 관리 | 팀 만들기, 가입자 이메일로 팀원 추가(팀장), 내보내기·나가기, 이름 변경, 팀 삭제 |
+| 담당자 | 팀 할일마다 담당자 지정, 카드에 표시, '🙋 내 담당' 탭 |
+| 공개 범위 | 개인 할일은 팀원에게 보이지 않음. 팀 공간의 알림은 나에게 배정된 할일만 |
 
-| 언어 | 사용 위치 | 비고 |
-|------|------|------|
-| JavaScript | 프론트엔드 (`memo-app/*.js`) | 브라우저에서 실행, ES Modules (`import`/`export`), 프레임워크 없음 |
-| JavaScript (Node.js) | 백엔드 (`backend/`) | Node.js 18 이상 (내장 `fetch` 사용), CommonJS (`require`) |
-| HTML5 | 화면 구조 (`memo-app/*.html`) | 페이지 4개 |
-| CSS3 | 스타일 (`memo-app/style.css`) | 반응형 레이아웃 |
-| JSON | Firebase 보안 규칙, 데이터 형식 | API 요청·응답 형식 |
-
-> TypeScript, 빌드 도구(Webpack·Vite 등)는 사용하지 않습니다.
-
----
-
-## 기술 스택
-
-- **Frontend** — HTML5, CSS3, Vanilla JavaScript (ES Modules)
-- **Backend** — Node.js, Express, firebase-admin
-- **인증** — Firebase Authentication (Email / Password)
-- **데이터베이스** — Firebase Realtime Database
-- **배포** — 프론트엔드: Vercel / 백엔드: Render
-- **버전 관리** — Git + GitHub
-- **CI/CD** — GitHub → Vercel 자동 배포
+### 공통
+- 화면 먼저 반영 → 서버 저장 → 실패 시 원래대로 되돌리고 알림 표시
+- 5초마다 목록 갱신. 저장·편집 중인 할일은 덮어쓰지 않음
+- 반응형(데스크탑·모바일). 모바일 하단 '+' 버튼, 아이콘 버튼에 화면 낭독용 이름
+- 글자 대비 4.5:1 이상
 
 ---
 
@@ -75,247 +97,268 @@ Firebase 기반 할일 관리 웹 앱입니다.
    │  fetch + Authorization: Bearer <idToken>
    ▼
 백엔드 서버 (Render, backend/)
-   │  Firebase Auth REST API / Realtime Database REST API
+   │  ├─ 개인 할일: 사용자 idToken으로 Realtime Database REST 호출 → Firebase 보안 규칙 적용
+   │  └─ 팀 공간·회원가입: 서비스 계정(firebase-admin) 사용 → 서버가 팀원 여부를 직접 확인
    ▼
 Firebase (Authentication + Realtime Database)
 ```
 
-프론트엔드는 Firebase를 직접 호출하지 않습니다.  
-모든 요청은 [api.js](api.js)를 통해 Render 백엔드(`https://claude-todo-service.onrender.com`)로 보내고, 백엔드가 Firebase를 대신 호출합니다.
+프론트엔드는 Firebase를 직접 호출하지 않습니다. 모든 요청은 [api.js](api.js)를 통해 Render 백엔드로 갑니다.
 
-### Render 백엔드의 역할
+### 백엔드의 역할
 
 | 역할 | 설명 | 코드 |
 |------|------|------|
-| 로그인·회원가입 | 이메일·비밀번호로 Firebase 인증을 호출하고 idToken 반환 | `backend/src/routes/auth.js` |
-| 토큰 검증 | 요청마다 idToken을 `verifyIdToken`으로 확인 | `backend/src/middleware/auth.js` |
-| 할일 CRUD | 할일 조회·생성·수정·삭제를 Realtime Database에 요청 | `backend/src/routes/todos.js` |
-| 프로필 조회 | 소속·이름·이메일 조회 | `backend/src/routes/users.js` |
-| CORS 제어 | `FRONTEND_URL`에 등록된 도메인 요청만 허용 | `backend/index.js` |
-
-> 백엔드는 **사용자의 idToken**으로 DB를 호출하므로 Firebase 보안 규칙이 그대로 적용됩니다.  
-> 규칙이 맞지 않으면 Render 로그에 `"error" : "Permission denied"`가 찍히고 화면에는 데이터가 보이지 않습니다.
-
-### API 엔드포인트
-
-| 메서드 | 경로 | 설명 | 인증 |
-|------|------|------|------|
-| POST | `/api/auth/login` | 로그인 | - |
-| POST | `/api/auth/signup` | 회원가입 | - |
-| POST | `/api/auth/logout` | 로그아웃 (refresh token 폐기) | 선택 |
-| POST | `/api/auth/forgot-password` | 비밀번호 재설정 메일 발송 | - |
-| GET | `/api/users/me` | 내 프로필 조회 | 필요 |
-| GET | `/api/todos` | 할일 목록 | 필요 |
-| POST | `/api/todos` | 할일 생성 | 필요 |
-| PATCH | `/api/todos/:id` | 할일 수정 | 필요 |
-| DELETE | `/api/todos/:id` | 할일 삭제 | 필요 |
+| 로그인·회원가입 | Firebase 인증 호출, idToken 반환 | `backend/src/routes/auth.js` |
+| 토큰 검증 | 요청마다 idToken 확인 | `backend/src/middleware/auth.js` |
+| 할일 CRUD (개인·팀 공용) | 입력 검증, 상태↔완료 동기화, 휴지통 30일 정리, 반복 다음 회차 생성, 예전 형식 데이터 자동 이전 | `backend/src/lib/todo-router.js` |
+| 데이터 규칙 | 스키마 v2, 검증, 이전, 반복 계산 (순수 함수) | `backend/src/lib/todo-schema.js` |
+| 팀 공간 | 팀·팀원·팀 할일, 요청마다 팀원 확인 | `backend/src/routes/teams.js`, `lib/team-schema.js` |
+| CORS | `FRONTEND_URL`과 `localhost:5500`만 허용 | `backend/index.js` |
 
 ---
 
-## 페이지 구조
+## API 엔드포인트
+
+| 메서드 | 경로 | 설명 | 인증 |
+|------|------|------|------|
+| GET | `/api/health` | 배포 확인 (`api` 버전) | - |
+| GET | `/api/health?deep=1` | 서비스 계정 키·DB 주소 점검 (통과 여부만, 1분 캐시) | - |
+| POST | `/api/auth/login` · `signup` · `logout` · `forgot-password` | 인증 | - |
+| GET | `/api/users/me` | 내 프로필 | 필요 |
+| GET · POST | `/api/todos` | 내 할일 목록 · 생성 | 필요 |
+| PATCH · DELETE | `/api/todos/:id` | 수정(휴지통 이동은 `deletedAt`) · 영구 삭제 | 필요 |
+| GET · POST | `/api/teams` | 내 팀 목록 · 팀 만들기 | 필요 |
+| GET · PATCH · DELETE | `/api/teams/:teamId` | 팀 정보 · 이름 변경(팀장) · 팀 삭제(팀장) | 팀원 |
+| POST | `/api/teams/:teamId/members` | 팀원 추가 `{ email }` (팀장, 가입자만) | 팀장 |
+| DELETE | `/api/teams/:teamId/members/:uid` | 내보내기(팀장) · 나가기(본인) | 팀원 |
+| GET · POST · PATCH · DELETE | `/api/teams/:teamId/todos[/:id]` | 팀 할일 (개인 할일과 같은 규칙 + `assigneeId`) | 팀원 |
+
+**PATCH로 바꿀 수 있는 항목**: `title`, `notes`, `dueDate`, `important`, `status`, `done`(예전 화면 호환), `subtasks`, `deletedAt`, `tags`, `project`, `recurrence`, (팀 공간) `assigneeId`.
+그 밖의 항목이나 잘못된 형식은 400으로 거부합니다. `done` · `completedAt` · `updatedAt`은 서버가 맞춥니다.
+
+---
+
+## 데이터 구조
 
 ```
-index.html            로그인 페이지 (진입점)
-signup.html           회원가입 페이지
-forgot-password.html  비밀번호 찾기 페이지
-app.html              할일 앱 메인 페이지
+(root)
+├── users/{uid}/                     org, name, email, createdAt
+│
+├── todos/{uid}/{todoId}/            개인 할일 (아래 필드)
+│
+├── teams/{teamId}/                  name, ownerId, createdAt,
+│   └── members/{uid}/               name, email, role(owner|member), joinedAt
+├── userTeams/{uid}/{teamId}: true   내가 속한 팀 색인
+└── teamTodos/{teamId}/{todoId}/     팀 할일 (아래 필드 + assigneeId, assigneeName)
 ```
 
-### 페이지 이동 흐름
+### 할일 필드 (스키마 v2)
 
-```
-접속
- └─ index.html (로그인)
-     ├─ 로그인 성공        → app.html
-     ├─ 이미 로그인 중     → app.html (자동 리다이렉트)
-     ├─ 회원가입 링크      → signup.html
-     │    └─ 가입 완료     → app.html
-     └─ 비밀번호 찾기      → forgot-password.html
-          └─ 뒤로가기      → index.html
+| 필드 | 설명 |
+|------|------|
+| `title`, `notes` | 제목(200자), 메모(20000자) |
+| `status` | `todo` / `doing` / `hold` / `done` |
+| `done` | 예전 화면 호환용. 서버가 `status`와 항상 맞춤 |
+| `completedAt` | 완료 시각 (완료 해제 시 삭제) |
+| `dueDate` | `YYYY-MM-DD` 또는 빈 값 |
+| `important` | 중요 여부 |
+| `subtasks` | `{ [id]: { title, done, order } }` 최대 100개 |
+| `tags`, `project` | 태그 배열(최대 10개·20자), 프로젝트(30자) |
+| `recurrence` | `{ freq: daily\|weekdays\|weekly\|monthly, interval }` |
+| `nextSpawnedId` | 반복 다음 회차를 이미 만들었는지 (중복 생성 방지) |
+| `deletedAt` | 휴지통 이동 시각 (30일 지나면 정리) |
+| `authorId`, `authorName` | 작성자 |
+| `schemaVersion`, `createdAt`, `updatedAt` | 관리용 |
 
-app.html (로그인 필요)
- └─ 미로그인 접속         → index.html (자동 리다이렉트)
- └─ 로그아웃 버튼         → index.html
-```
+예전 형식(`done`만 있는 할일)은 사용자가 앱을 열 때 서버가 그 사용자 것만 v2로 옮깁니다. `done`은 지우지 않습니다.
 
 ---
 
 ## 파일 구조
 
 ```
-claude-todo-service/        프로젝트 루트 (git 레포)
-├── .gitignore
-├── backend/                백엔드 서버 (Render 배포)
-│   ├── index.js                Express 서버 진입점 · CORS 설정
-│   ├── package.json
-│   ├── .env.example            환경변수 예시
-│   └── src/
-│       ├── firebase-admin.js   Firebase Admin 초기화 · DB REST 호출 헬퍼
-│       ├── middleware/
-│       │   └── auth.js         idToken 검증 미들웨어
-│       └── routes/
-│           ├── auth.js         로그인·회원가입·로그아웃·비밀번호 찾기
-│           ├── todos.js        할일 CRUD
-│           └── users.js        프로필 조회
-└── memo-app/               프론트엔드 (Vercel Root Directory)
-    ├── api.js                  백엔드 API 호출 모듈 (BASE_URL 설정)
-    ├── firebase-config.js      (사용 안 함 — 백엔드로 이전됨)
-    ├── index.html              로그인 페이지
-    ├── login.js                로그인 로직
-    ├── signup.html             회원가입 페이지
-    ├── signup.js               회원가입 로직
-    ├── forgot-password.html    비밀번호 찾기 페이지
-    ├── forgot-password.js      비밀번호 찾기 로직
-    ├── app.html                할일 앱 메인 페이지
-    ├── app.js                  할일 앱 로직
-    ├── style.css               공통 스타일
-    └── README.md               이 파일
+claude-todo-service/
+├── backend/                       백엔드 (Render, Root Directory: backend)
+│   ├── index.js                   Express 진입점 · CORS · /api/health
+│   ├── src/
+│   │   ├── firebase-admin.js      Admin SDK 초기화(키 오류에도 서버 유지), DB 호출 헬퍼
+│   │   ├── middleware/auth.js     idToken 검증
+│   │   ├── lib/
+│   │   │   ├── todo-schema.js     스키마·검증·이전·반복 계산
+│   │   │   ├── todo-router.js     개인·팀 공용 할일 CRUD 라우터
+│   │   │   └── team-schema.js     팀 규칙·담당자 검증
+│   │   └── routes/                auth · users · todos · teams
+│   └── test/                      백엔드 테스트 (node:test)
+├── memo-app/                      프론트엔드 (Vercel, Root Directory: memo-app)
+│   ├── index.html · login.js      로그인
+│   ├── signup.* · forgot-password.*
+│   ├── app.html · app.js          메인 화면 (목록·보드·편집·삭제·필터)
+│   ├── api.js                     백엔드 호출 (공간별 할일 주소 전환)
+│   ├── store.js                   할일 상태·저장·되돌리기·갱신 충돌 처리
+│   ├── todo-model.js              목록 계산(필터·정렬·요약·태그·반복·알림 대상) — 순수 함수
+│   ├── date-utils.js              날짜(사용자 시간대 오늘, 월~일 주, D-day) — 순수 함수
+│   ├── subtask-editor.js          하위 할일 편집
+│   ├── classify-editor.js         프로젝트·태그 편집
+│   ├── team-view.js               공간 전환·팀 관리 창
+│   ├── report-model.js · report-view.js   주간 리포트 계산·화면
+│   ├── reminders.js               마감 알림
+│   ├── toast.js                   하단 알림
+│   ├── style.css                  스타일
+│   └── firebase-config.js         (사용 안 함)
+└── tests/                         프론트엔드 테스트 (node:test)
 ```
 
 ---
 
-## Firebase 데이터 구조
+## 설정
 
-```
-(root)
-├── users/
-│   └── {uid}/
-│       ├── org        소속
-│       ├── name       이름
-│       ├── email      이메일
-│       └── createdAt  가입일시
-│
-└── todos/
-    └── {uid}/
-        └── {todoId}/
-            ├── title       할일 제목
-            ├── dueDate     마감일 (yyyy-MM-dd)
-            ├── notes       메모
-            ├── done        완료 여부 (boolean)
-            ├── important   중요 여부 (boolean)
-            ├── authorName  작성자 이름
-            ├── authorId    작성자 UID
-            ├── createdAt   생성일시
-            └── updatedAt   수정일시
-```
+### Firebase 콘솔
 
----
-
-## Firebase 콘솔 설정
-
-앱을 정상적으로 사용하려면 Firebase 콘솔에서 아래 두 가지를 활성화해야 합니다.
-
-### 1. Authentication — 이메일/비밀번호 로그인 활성화
-
-```
-Firebase 콘솔 → Authentication → Sign-in method
-→ Email/Password → 사용 설정
-```
-
-### 2. Realtime Database — 보안 규칙 설정
-
-인증된 사용자만 자신의 데이터에 접근 가능:
+1. **Authentication → Sign-in method → Email/Password** 사용 설정
+2. **Realtime Database → 규칙**: 본인 데이터만 읽고 쓰기
 
 ```json
 {
   "rules": {
-    "users": {
-      "$uid": {
-        ".read":  "$uid === auth.uid",
-        ".write": "$uid === auth.uid"
-      }
-    },
-    "todos": {
-      "$uid": {
-        ".read":  "$uid === auth.uid",
-        ".write": "$uid === auth.uid"
-      }
-    }
+    "users": { "$uid": { ".read": "$uid === auth.uid", ".write": "$uid === auth.uid" } },
+    "todos": { "$uid": { ".read": "$uid === auth.uid", ".write": "$uid === auth.uid" } }
   }
 }
 ```
 
----
+`teams`, `userTeams`, `teamTodos`는 규칙에 넣지 않습니다(= 클라이언트 접근 차단). 서버만 서비스 계정으로 접근합니다.
 
-## Render 백엔드 설정
+### Render 환경변수
 
-Render 대시보드 → `claude-todo-service` → **Environment**에 아래 환경변수를 등록합니다.
+Render → `claude-todo-service` → **Environment** (편집은 **✎ Edit**)
 
 | 변수 | 설명 |
 |------|------|
-| `FRONTEND_URL` | 프론트엔드 도메인 (CORS 허용) — `https://memo-app-nu-eight.vercel.app` |
-| `FIREBASE_API_KEY` | Firebase Web API Key (프로젝트 설정 > 일반) |
+| `FRONTEND_URL` | `https://memo-app-nu-eight.vercel.app` (CORS 허용) |
+| `FIREBASE_API_KEY` | Firebase Web API Key |
 | `FIREBASE_PROJECT_ID` | `vibe-coding-backend-b283f` |
 | `FIREBASE_DATABASE_URL` | `https://vibe-coding-backend-b283f-default-rtdb.asia-southeast1.firebasedatabase.app` |
-| `FIREBASE_CLIENT_EMAIL` | 서비스 계정 이메일 (프로젝트 설정 > 서비스 계정) |
-| `FIREBASE_PRIVATE_KEY` | 서비스 계정 비공개 키 — **외부에 공유 금지** |
+| `FIREBASE_SERVICE_ACCOUNT` | **서비스 계정 JSON 파일 내용 전체** (권장). 회원가입·팀 기능에 필요 |
+| `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY` | 예전 방식. `FIREBASE_SERVICE_ACCOUNT`가 있으면 사용하지 않음 |
 
-- Start Command: `npm start` (Root Directory: `backend`)
-- 환경변수를 저장하면 서버가 자동으로 재시작됩니다.
-- 무료 요금제는 일정 시간 요청이 없으면 서버가 잠들어, 첫 접속 시 30~60초 지연될 수 있습니다.
+**서비스 계정 키 넣기**: Firebase 콘솔 → 프로젝트 설정 → 서비스 계정 → 새 비공개 키 생성 → 파일을 **메모장으로** 열어 전체 복사 → `FIREBASE_SERVICE_ACCOUNT`에 붙여넣기.
+키 파일은 VS Code로 열지 말고, 채팅이나 저장소에 올리지 마세요. 교체 후 예전 키는 Google Cloud → IAM 및 관리자 → 서비스 계정 → 키 탭에서 삭제합니다.
 
-### 문제 해결
+**점검**: `https://claude-todo-service.onrender.com/api/health?deep=1` → `"adminCredential": true` 이면 정상.
 
-| 증상 | 확인할 곳 |
-|------|------|
-| 로딩 화면에서 멈춤 | Render 서버가 깨어나는 중 (1분 정도 대기) |
-| 로그인은 되는데 데이터가 안 보임 | Render **Logs**에서 `[todos GET]` / `[users/me]` 에러 확인 → `Permission denied`면 Firebase 보안 규칙 확인 |
-| 모든 요청 실패 (CORS 에러) | `FRONTEND_URL`이 실제 Vercel 도메인과 일치하는지 확인 |
+- Start Command: `npm start` · Auto-Deploy 켜짐 (main push 시 자동 배포)
+- 무료 요금제는 요청이 없으면 잠들어 첫 접속이 30~60초 걸릴 수 있음
 
 ---
 
-## CI/CD
+## 테스트
+
+Node.js 18 이상, 별도 설치 없이 실행합니다.
+
+```bash
+node --test backend/test/   # 백엔드: 스키마·검증·이전·반복·팀 규칙 (32개)
+node --test tests/          # 프론트엔드: 날짜·필터·정렬·하위 할일·태그·휴지통·리포트·store (44개)
+```
+
+날짜 테스트는 한국 시간(`TZ=Asia/Seoul`)과 UTC 모두에서 통과해야 합니다.
+
+---
+
+## 배포
 
 | 항목 | 프론트엔드 | 백엔드 |
 |------|------|------|
 | 레포지토리 | github.com/johnsmile-sin/claude-todo-service | 동일 |
 | 브랜치 | `main` | `main` |
 | Root Directory | `memo-app` | `backend` |
-| 배포 환경 | Vercel Production | Render Web Service |
-| 배포 트리거 | `main` 브랜치 push 시 자동 배포 | Render 설정에 따름 (Auto-Deploy 또는 수동 Deploy) |
-
-### 배포 방법
+| 배포 | Vercel, push 후 약 10~30초 | Render, push 후 약 2~4분 |
 
 ```bash
 git add .
-git commit -m "변경 내용 설명"
+git commit -m "변경 내용"
 git push origin main
-# → Vercel이 자동으로 감지하여 약 30초 내 배포 완료
 ```
 
----
-
-## 배포 URL
-
-| 환경 | URL |
-|------|-----|
-| 프론트엔드 (Vercel) | https://memo-app-nu-eight.vercel.app |
-| 백엔드 (Render) | https://claude-todo-service.onrender.com |
+배포 확인: Vercel은 바뀐 파일 내용, Render는 `/api/health`의 `api` 번호(현재 6)로 확인합니다.
 
 ---
 
 ## 로컬 실행
 
-### 1. 백엔드
+### 프론트엔드만 (운영 백엔드에 연결)
+
+백엔드 CORS가 `localhost:5500`을 허용하므로 5500 포트로 띄우면 실제 데이터로 확인할 수 있습니다. **실제 데이터이므로 주의하세요.**
+
+```bash
+cd memo-app
+python -m http.server 5500          # Python이 있으면
+npx serve -l 5500 .                 # Node.js만 있으면
+```
+
+브라우저에서 `http://localhost:5500` 접속.
+
+### 백엔드까지 로컬로
 
 ```bash
 cd backend
-cp .env.example .env   # 실제 값으로 수정
+cp .env.example .env   # 실제 값으로 수정 (FIREBASE_SERVICE_ACCOUNT 권장)
 npm install
 npm run dev            # http://localhost:3000
 ```
 
-### 2. 프론트엔드
+[api.js](api.js)의 `BASE_URL`을 임시로 `http://localhost:3000`으로 바꿉니다 (커밋 전 원복).
 
-[api.js](api.js)의 `BASE_URL`이 Render 주소로 고정되어 있으므로, 로컬 백엔드를 쓰려면 임시로 `http://localhost:3000`으로 바꿉니다. (커밋 전 원복)
+---
 
-ES Module은 `file://`로 열면 차단되므로 HTTP 서버로 실행합니다.  
-백엔드 CORS가 `5500` 포트를 허용하므로 5500 포트를 사용하세요.
+## 문제 해결
 
-```bash
-cd memo-app
-python -m http.server 5500
-# 또는 VS Code Live Server (기본 5500)
-```
+| 증상 | 확인할 곳 |
+|------|------|
+| 로딩 화면에서 멈춤 | Render가 깨어나는 중 (1분 대기) |
+| "데이터를 불러오지 못했습니다: …" | 화면에 표시된 서버 메시지 + Render **Logs**의 `[todos GET]` |
+| 로그인은 되는데 데이터가 안 보임 | Render 로그에 `Permission denied` → Firebase 보안 규칙 확인 |
+| 회원가입·팀 기능만 실패 | `/api/health?deep=1`의 `adminCredential`이 `false` → 서비스 계정 키 다시 넣기 |
+| 모든 요청 실패 (CORS) | `FRONTEND_URL`이 실제 Vercel 주소와 같은지 |
+| 저장·삭제 실패 알림(빨간 토스트) | 네트워크 또는 서버 검증 오류 — 메시지 확인 |
+| 예전 화면이 보임 | Ctrl+F5 (브라우저 캐시) |
 
-브라우저에서 `http://localhost:5500` 접속
+---
+
+## 로드맵 진행 현황
+
+| 단계 | 내용 | 상태 |
+|------|------|------|
+| UI/UX A 묶음 | 가독성(대비 4.5:1), 빈 할일 방지, 모바일 헤더·'+' 버튼, 접근성 | ✅ 완료 |
+| 0단계 공통 기반 | 스키마 v2·자동 이전, 서버 검증, 날짜 도구, 필터 구조, 되돌리기·토스트, 갱신 충돌 처리, 파일 분리, 테스트 | ✅ 완료 |
+| 1차 | 상태 단계, D-day·지연, 스마트 필터, 하위 할일·진행률, 실행 취소·휴지통 | ✅ 완료 |
+| 2차 | 태그·프로젝트, 칸반 보드, 반복 할일, 주간 리포트, 마감 알림(앱 열려 있을 때) | ✅ 완료 |
+| 3차 | 팀 공간·담당자 지정 | ✅ 완료 |
+| 3차 | AI 하위 할일 추출 | ❌ 구현 후 비용 문제로 삭제 |
+| 보류 | 앱을 닫아도 오는 푸시·메일 알림 (외부 서비스·예약 실행 필요) | ⏸ 보류 |
+| 백로그 | 구글 캘린더·슬랙 연동, 시간 기록, 캘린더 보기, 댓글·멘션·변경 이력, 자연어 입력, 다크 모드 | 📋 대기 |
+
+---
+
+## 작업 기록 (2026-12-03)
+
+### 장애 대응
+- **데이터가 안 보이던 문제**: Firebase 보안 규칙이 읽기를 막고 있었음 → 규칙 수정
+- 서버 에러를 빈 목록으로 숨기지 않고 화면에 표시, 로그인 실패 안내 표시
+- **회원가입 장애**: Render의 서비스 계정 키 형식 오류 → `FIREBASE_SERVICE_ACCOUNT`(JSON 통째) 방식 추가, 키 교체·폐기
+- 키 형식이 잘못돼도 서버가 멈추지 않도록 보완, `/api/health?deep=1` 점검 추가
+
+### 기능 (커밋)
+| 커밋 | 내용 |
+|------|------|
+| `b363574` | UI/UX A 묶음 |
+| `e3b67f6` | 0단계 공통 기반 |
+| `c961283` · `9a2c1b0` · `d8494b8` · `b78dfd1` · `2906961` | 1차: 상태 · D-day · 스마트 필터 · 하위 할일 · 휴지통 |
+| `db01d2b` · `5fcf631` · `7bde168` · `1a47800` · `2c7af97` | 2차: 태그·프로젝트 · 칸반 · 반복 · 리포트 · 알림 |
+| `40f4c5b` | 화면 점검 보정 (필터 탭 잘림, 모바일 상단, 차트 겹침) |
+| `b84289b` | 3차: 팀 공간·담당자 |
+| `d9dc137` → `04a69da` · `686adae` | AI 하위 할일 추출 추가 후 삭제 |
+| `9bc09ff` | 보드 보기 편집 서랍을 닫을 수 없던 문제 수정 |
+
+### 검토 후 적용하지 않은 것
+- **다크 대시보드 테마**: 로컬에서 확인 후 기존 그라데이션 디자인 유지로 결정 (배포 안 함)
