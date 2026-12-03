@@ -6,7 +6,7 @@ import { todayKey, formatDueLabel, formatDday, formatDateShort } from './date-ut
 import {
   selectVisible, summarize, dueBadgeClass, displayTitle, firstLine, isDone,
   statusOf, splitByDone, STATUS_LABELS, countOverdue,
-  FILTERS, FILTER_LABELS, FILTER_EMPTY, filterCounts, progressOf,
+  FILTERS, FILTER_LABELS, FILTER_EMPTY, filterCounts, progressOf, trashDaysLeft,
 } from './todo-model.js';
 import * as store from './store.js';
 import { showToast } from './toast.js';
@@ -18,7 +18,6 @@ let currentUser = null;
 let saveTimer   = null;
 let pendingSave = null;  // { s, fields } — 디바운스 대기 중인 저장
 let session     = null;  // 편집 중인 할일 { id: string|null, creating: Promise|null } — id가 null이면 아직 서버에 없는 새 할일
-let pendingDeleteId = null;
 let pollTimer   = null;
 let filterMode  = FILTERS[localStorage.getItem('filterMode')] ? localStorage.getItem('filterMode') : 'all'; // todo-model.js FILTERS의 키 (마지막 선택 기억)
 let doneCollapsed = localStorage.getItem('doneCollapsed') !== 'false'; // 완료됨 섹션 접힘 (기본: 접힘)
@@ -168,15 +167,45 @@ function renderFilterTabs(today) {
 
 document.getElementById('btnNew').addEventListener('click', createTodo);
 document.getElementById('btnNewFab').addEventListener('click', createTodo);
-document.getElementById('btnDelete').addEventListener('click', onDeleteClick);
-document.getElementById('btnDeleteMobile').addEventListener('click', onDeleteClick);
 btnImportant.addEventListener('click', () => toggleImportant(currentId));
 btnImportantMb.addEventListener('click', () => toggleImportant(currentId));
 statusBtns.forEach(btn => btn.addEventListener('click', () => setStatus(currentId, btn.dataset.status)));
 document.getElementById('btnBack').addEventListener('click', goBackToList);
-document.getElementById('btnConfirm').addEventListener('click', confirmDelete);
-document.getElementById('btnCancel').addEventListener('click', closeDeleteModal);
-deleteModal.addEventListener('click', (e) => { if (e.target === deleteModal) closeDeleteModal(); });
+document.getElementById('btnConfirm').addEventListener('click', () => { const fn = modalAction; closeModal(); fn && fn(); });
+document.getElementById('btnCancel').addEventListener('click', closeModal);
+deleteModal.addEventListener('click', (e) => { if (e.target === deleteModal) closeModal(); });
+
+// ── '⋯' 메뉴 ──
+const moreMenu = document.getElementById('moreMenu');
+const moreBtns = [document.getElementById('btnMore'), document.getElementById('btnMoreMobile')];
+let menuOwner = null;
+moreBtns.forEach(btn => btn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (menuOwner === btn) closeMenu(); else openMenu(btn);
+}));
+document.getElementById('menuTrash').addEventListener('click', () => { closeMenu(); onTrashClick(); });
+document.addEventListener('click', (e) => { if (menuOwner && !moreMenu.contains(e.target)) closeMenu(); });
+window.addEventListener('resize', () => closeMenu());
+
+function openMenu(btn) {
+  menuOwner = btn;
+  btn.setAttribute('aria-expanded', 'true');
+  moreMenu.classList.remove('hidden');
+  // 버튼 아래 오른쪽 정렬
+  const r = btn.getBoundingClientRect();
+  moreMenu.style.top   = `${r.bottom + 6}px`;
+  moreMenu.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+  moreMenu.querySelector('.menu-item').focus();
+}
+
+function closeMenu({ restoreFocus = false } = {}) {
+  if (!menuOwner) return;
+  const owner = menuOwner;
+  menuOwner = null;
+  owner.setAttribute('aria-expanded', 'false');
+  moreMenu.classList.add('hidden');
+  if (restoreFocus) owner.focus();
+}
 
 titleInput.addEventListener('input', onEditorChange);
 titleInputMb.addEventListener('input', onEditorChange);
@@ -189,8 +218,29 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     if (currentUser) createTodo();
   }
-  if (e.key === 'Escape' && isMobile()) goBackToList();
+  if (e.key === 'Escape') {
+    if (menuOwner) { closeMenu({ restoreFocus: true }); return; }
+    if (!deleteModal.classList.contains('hidden')) { closeModal(); return; }
+    if (isMobile()) goBackToList();
+  }
+  // Ctrl+Z: 입력창 밖에서 누르면 마지막 변경(상태 변경·휴지통 이동 등)을 되돌린다
+  // (입력창 안에서는 브라우저 기본 글자 되돌리기를 그대로 쓴다)
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !isTypingTarget(e.target)) {
+    e.preventDefault();
+    undoLast();
+  }
 });
+
+function isTypingTarget(el) {
+  return el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && el.type !== 'checkbox') || el.isContentEditable);
+}
+
+async function undoLast() {
+  const entry = store.peekUndo();
+  if (!entry) { showToast('되돌릴 작업이 없어요'); return; }
+  const ok = await store.undo();
+  if (ok) showToast(`되돌렸어요 · ${entry.label}`);
+}
 
 // ════════════════════════════════════════
 //  화면 전환
@@ -470,59 +520,78 @@ function announceDone(id, prevStatus) {
   });
 }
 
-// ── 삭제 ──
-function onDeleteClick() {
+// ════════════════════════════════════════
+//  삭제 = 휴지통 이동 (30일 보관, 되돌리기 가능)
+// ════════════════════════════════════════
+async function onTrashClick() {
   if (!session) return;
-  // 아직 서버에 저장되지 않은 새 할일은 확인 없이 닫기만 한다
-  if (!session.id) {
+  const s = session;
+
+  // 아직 서버에 저장되지 않은 새 할일은 버리기만 한다
+  if (!s.id) {
     clearTimeout(saveTimer);
     pendingSave = null;
     closeEditor();
     mainApp.classList.remove('editor-open');
     return;
   }
-  openDeleteModal(session.id);
+
+  // 입력 중이던 내용을 먼저 저장한 뒤 휴지통으로
+  const id = s.id;
+  subtasks.flush();
+  await flushSave();
+  session = null;
+  closeEditor();
+  mainApp.classList.remove('editor-open');
+  moveToTrash(id);
 }
 
-function openDeleteModal(id) {
-  if (!id) return;
-  pendingDeleteId = id;
+async function moveToTrash(id) {
+  const ok = await store.mutate(id, { deletedAt: new Date().toISOString() }, { undoLabel: '휴지통으로 이동' });
+  if (!ok) return;
+  showToast('휴지통으로 이동했어요', {
+    actionLabel: '되돌리기',
+    onAction: () => restoreFromTrash(id),
+  });
+}
+
+async function restoreFromTrash(id) {
+  const ok = await store.mutate(id, { deletedAt: null });
+  if (ok) showToast('복원했어요');
+}
+
+// 영구 삭제 (휴지통에서만, 확인 창 거침)
+async function deleteForever(ids) {
+  const backups = ids.map(id => store.getTodo(id)).filter(Boolean);
+  ids.forEach(id => store.removeLocal(id));
+
+  const results = await Promise.all(ids.map(id =>
+    store.track(id, api.todos.delete(id)).catch(() => null)));
+  const failed = ids.filter((_, i) => !results[i] || results[i].success !== true);
+  if (failed.length) {
+    backups.filter(t => failed.includes(t.id)).forEach(t => store.addLocal(t));
+    showError(`${failed.length}개를 삭제하지 못했어요`);
+  } else {
+    showToast(ids.length > 1 ? `${ids.length}개를 영구 삭제했어요` : '영구 삭제했어요');
+  }
+}
+
+// ── 확인 창 ──
+let modalAction = null;
+const modalText    = document.getElementById('modalText');
+const modalConfirm = document.getElementById('btnConfirm');
+
+function openModal(text, confirmLabel, action) {
+  modalText.textContent    = text;
+  modalConfirm.textContent = confirmLabel;
+  modalAction = action;
   deleteModal.classList.remove('hidden');
+  document.getElementById('btnCancel').focus();
 }
 
-function closeDeleteModal() {
-  pendingDeleteId = null;
+function closeModal() {
+  modalAction = null;
   deleteModal.classList.add('hidden');
-}
-
-async function confirmDelete() {
-  if (!pendingDeleteId || !currentUser) return;
-
-  const id = pendingDeleteId;
-  closeDeleteModal();
-
-  if (pendingSave && pendingSave.s.id === id) {
-    clearTimeout(saveTimer);
-    pendingSave = null;
-  }
-
-  const backup = store.getTodo(id);
-  store.removeLocal(id);
-  if (session && session.id === id) {
-    closeEditor();
-    mainApp.classList.remove('editor-open');
-  }
-
-  let res;
-  try {
-    res = await store.track(id, api.todos.delete(id));
-  } catch {
-    res = null;
-  }
-  if (!res || res.success !== true) {
-    if (backup) store.addLocal(backup);
-    showError(res?.message || '삭제하지 못했습니다');
-  }
 }
 
 // ════════════════════════════════════════
@@ -551,6 +620,13 @@ function renderList() {
   // 열려 있는 할일의 상태 버튼·D-day도 최신 값으로 (다른 기기에서 바뀐 경우, 완료 처리 등)
   if (currentId) {
     const cur = store.getTodo(currentId);
+    if (cur && cur.deletedAt) {
+      // 열려 있던 할일이 휴지통으로 갔으면(다른 기기·되돌리기 등) 편집 화면을 닫는다
+      session = null;
+      closeEditor();
+      mainApp.classList.remove('editor-open');
+      return;
+    }
     if (cur) { updateStatusControl(cur); updateDueHint(); subtasks.attach(cur); }
   }
 
@@ -558,6 +634,22 @@ function renderList() {
 
   if (visible.length === 0) {
     todoList.appendChild(emptyItem(q ? '검색 결과가 없습니다' : FILTER_EMPTY[filterMode]));
+    return;
+  }
+
+  // 휴지통 탭: 안내 + 비우기 버튼 + 복원/영구 삭제 카드
+  if (filterMode === 'trash') {
+    const head = document.createElement('li');
+    head.className = 'trash-head';
+    head.innerHTML = `
+      <span>30일이 지나면 자동으로 영구 삭제돼요</span>
+      <button type="button" class="btn-empty-trash">휴지통 비우기</button>`;
+    head.querySelector('button').addEventListener('click', () => {
+      const ids = store.getTodos().filter(t => t.deletedAt).map(t => t.id);
+      openModal(`휴지통의 ${ids.length}개를 모두 영구 삭제할까요?`, '모두 영구 삭제', () => deleteForever(ids));
+    });
+    todoList.appendChild(head);
+    visible.forEach(todo => todoList.appendChild(trashItem(todo, { q })));
     return;
   }
 
@@ -593,6 +685,28 @@ function renderList() {
       if (!collapsed || todo.id === currentId) todoList.appendChild(todoItem(todo, { q, today }));
     });
   }
+}
+
+// 휴지통 카드: 열어서 편집하지 않고 복원·영구 삭제만 한다
+function trashItem(todo, { q }) {
+  const li = document.createElement('li');
+  li.className = 'todo-item trashed';
+  li.dataset.id = todo.id;
+  const title = displayTitle(todo);
+  const left  = trashDaysLeft(todo);
+  li.innerHTML = `
+    <div class="todo-item-content">
+      <div class="todo-item-title">${q ? highlight(title, q) : escapeHtml(title)}</div>
+      <div class="todo-item-meta"><span class="due-badge">${left > 0 ? `${left}일 후 영구 삭제` : '곧 영구 삭제'}</span></div>
+    </div>
+    <div class="trash-actions">
+      <button type="button" class="btn-restore">복원</button>
+      <button type="button" class="btn-purge" aria-label="영구 삭제">영구 삭제</button>
+    </div>`;
+  li.querySelector('.btn-restore').addEventListener('click', () => restoreFromTrash(todo.id));
+  li.querySelector('.btn-purge').addEventListener('click', () =>
+    openModal(`'${title}'을(를) 영구 삭제할까요?`, '영구 삭제', () => deleteForever([todo.id])));
+  return li;
 }
 
 function emptyItem(text) {

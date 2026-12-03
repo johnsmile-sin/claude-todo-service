@@ -36,11 +36,23 @@ export const FILTERS = {
   week:      (t, { today }) => isInRange(t.dueDate, weekRange(today)),
   overdue:   (t, { today }) => isOverdue(t, today),
   done:      (t) => isDone(t),
+  trash:     (t) => isTrashed(t), // selectVisible에서 휴지통 항목만 대상으로 함
 };
 
 export const FILTER_LABELS = {
-  all: '전체', important: '⭐ 중요', today: '오늘', week: '이번 주', overdue: '지연', done: '완료',
+  all: '전체', important: '⭐ 중요', today: '오늘', week: '이번 주', overdue: '지연', done: '완료', trash: '🗑 휴지통',
 };
+
+// ── 휴지통 ──
+export const TRASH_RETENTION_DAYS = 30;
+
+// 영구 삭제까지 남은 일수 (서버는 30일이 지나면 목록에서 빼고 정리한다)
+export function trashDaysLeft(todo, now = Date.now()) {
+  const t = Date.parse(todo.deletedAt);
+  if (!Number.isFinite(t)) return TRASH_RETENTION_DAYS;
+  const elapsed = Math.floor((now - t) / 86400000);
+  return Math.max(0, TRASH_RETENTION_DAYS - elapsed);
+}
 
 // 필터별 결과가 없을 때 안내 문구
 export const FILTER_EMPTY = {
@@ -50,14 +62,16 @@ export const FILTER_EMPTY = {
   week:      '이번 주 마감인 할일이 없어요',
   overdue:   '지연된 할일이 없어요 👍',
   done:      '완료한 할일이 없어요',
+  trash:     '휴지통이 비어 있어요',
 };
 
-// 탭에 표시할 개수: 완료 탭은 완료 개수, 나머지는 '남은(미완료)' 개수
+// 탭에 표시할 개수: 완료 탭은 완료 개수, 휴지통은 휴지통 개수, 나머지는 '남은(미완료)' 개수
 export function filterCounts(todos, today) {
   const live = todos.filter(t => !isTrashed(t));
   const ctx = { today };
   const out = {};
   for (const [key, fn] of Object.entries(FILTERS)) {
+    if (key === 'trash') { out.trash = todos.filter(isTrashed).length; continue; }
     out[key] = live.filter(t => fn(t, ctx) && (key === 'done' || !isDone(t))).length;
   }
   return out;
@@ -129,11 +143,15 @@ export function selectVisible(todos, { query = '', filter = 'all', today }) {
   const q   = query.trim().toLowerCase();
   const fn  = FILTERS[filter] || FILTERS.all;
   const ctx = { today };
-  return todos
-    .filter(t => !isTrashed(t))
+  const inTrash = filter === 'trash';
+  const list = todos
+    .filter(t => (inTrash ? isTrashed(t) : !isTrashed(t)))
     .filter(t => matchesQuery(t, q))
-    .filter(t => fn(t, ctx))
-    .sort(compareTodos);
+    .filter(t => fn(t, ctx));
+  // 휴지통은 최근에 지운 순, 나머지는 일반 정렬
+  return inTrash
+    ? list.sort((a, b) => (b.deletedAt || '').localeCompare(a.deletedAt || ''))
+    : list.sort(compareTodos);
 }
 
 // 목록 상단 요약 숫자 (휴지통 제외 전체 기준)

@@ -7,8 +7,27 @@ import {
 } from '../memo-app/date-utils.js';
 import {
   statusOf, isDone, selectVisible, summarize, compareTodos, dueBadgeClass, firstLine, displayTitle, splitByDone, countOverdue, filterCounts,
-  subtaskList, subtaskMap, progressOf, parseListItems,
+  subtaskList, subtaskMap, progressOf, parseListItems, trashDaysLeft,
 } from '../memo-app/todo-model.js';
+
+// ── 휴지통 (1차-5) ──
+test('휴지통 탭: 휴지통 항목만, 최근 삭제 순', () => {
+  const list = [
+    { id: 'live', title: 'a' },
+    { id: 'old', title: 'b', deletedAt: '2026-11-20T00:00:00Z' },
+    { id: 'new', title: 'c', deletedAt: '2026-12-02T00:00:00Z' },
+  ];
+  assert.deepEqual(selectVisible(list, { filter: 'trash', today: '2026-12-03' }).map(t => t.id), ['new', 'old']);
+  assert.deepEqual(selectVisible(list, { filter: 'all', today: '2026-12-03' }).map(t => t.id), ['live']);
+  assert.equal(filterCounts(list, '2026-12-03').trash, 2);
+});
+
+test('휴지통: 영구 삭제까지 남은 일수', () => {
+  const now = Date.parse('2026-12-03T00:00:00Z');
+  assert.equal(trashDaysLeft({ deletedAt: '2026-12-03T00:00:00Z' }, now), 30);
+  assert.equal(trashDaysLeft({ deletedAt: '2026-11-23T00:00:00Z' }, now), 20);
+  assert.equal(trashDaysLeft({ deletedAt: '2026-10-01T00:00:00Z' }, now), 0);
+});
 
 // ── 하위 할일 (1차-4) ──
 test('하위 할일: 순서대로 정렬, 저장 형식 왕복', () => {

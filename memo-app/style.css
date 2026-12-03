@@ -618,6 +618,107 @@ body {
 .btn-important-mobile:hover { color: #8a6500; }
 .btn-important-mobile.active { color: #8a6500; background: #fff3c4; }
 
+/* '⋯' 더보기 버튼 */
+.btn-more {
+  width: 36px;
+  height: 34px;
+  background: #f4f4f6;
+  border: 1.5px solid #e0e0e6;
+  border-radius: 20px;
+  color: #333;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  font-family: inherit;
+  cursor: pointer;
+}
+.btn-more:hover, .btn-more[aria-expanded="true"] { background: #e8e8ee; }
+.btn-more-mobile {
+  padding: 9px 14px;
+  background: rgba(255,255,255,0.85);
+  border: 1.5px solid rgba(255,255,255,0.6);
+  border-radius: 20px;
+  color: #333;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  font-family: inherit;
+  cursor: pointer;
+}
+.btn-more:focus-visible, .btn-more-mobile:focus-visible { outline: 2px solid #7e22ce; outline-offset: 2px; }
+
+/* 드롭다운 메뉴 */
+.menu {
+  position: fixed;
+  z-index: 250;
+  min-width: 180px;
+  background: #fff;
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.22);
+}
+.menu-item {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  color: #333;
+  cursor: pointer;
+}
+.menu-item:hover, .menu-item:focus-visible { background: #f2f2f5; outline: none; }
+.menu-danger { color: #b3261e; }
+.menu-danger:hover, .menu-danger:focus-visible { background: #fde8e8; }
+
+/* 휴지통 */
+.trash-head {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 6px;
+  color: #fff;
+  font-size: 12px;
+}
+.btn-empty-trash {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  background: rgba(0,0,0,0.2);
+  border: 1.5px solid rgba(255,255,255,0.5);
+  border-radius: 16px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+.btn-empty-trash:hover { background: rgba(0,0,0,0.32); }
+.todo-item.trashed { cursor: default; background: #f4f4f6; }
+.todo-item.trashed:hover { transform: none; }
+.todo-item.trashed .todo-item-title { color: #595959; }
+.trash-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.btn-restore, .btn-purge {
+  padding: 5px 10px;
+  border-radius: 14px;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-restore { background: #ede9fe; border: 1.5px solid #c4b5fd; color: #5b21b6; }
+.btn-restore:hover { background: #ddd6fe; }
+.btn-purge { background: #fff0f0; border: 1.5px solid #f5b8b8; color: #b3261e; }
+.btn-purge:hover { background: #c62828; border-color: #c62828; color: #fff; }
+
+.modal-sub { font-size: 13px !important; font-weight: 500 !important; color: #595959 !important; margin: -16px 0 22px !important; }
+
 .btn-delete {
   padding: 7px 15px;
   background: #fff0f0;
