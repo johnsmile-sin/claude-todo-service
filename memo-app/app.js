@@ -6,6 +6,7 @@ import { todayKey, formatDueLabel, formatDday, formatDateShort } from './date-ut
 import {
   selectVisible, summarize, dueBadgeClass, displayTitle, firstLine, isDone,
   statusOf, splitByDone, STATUS_LABELS, countOverdue,
+  FILTERS, FILTER_LABELS, FILTER_EMPTY, filterCounts,
 } from './todo-model.js';
 import * as store from './store.js';
 import { showToast } from './toast.js';
@@ -18,7 +19,7 @@ let pendingSave = null;  // { s, fields } — 디바운스 대기 중인 저장
 let session     = null;  // 편집 중인 할일 { id: string|null, creating: Promise|null } — id가 null이면 아직 서버에 없는 새 할일
 let pendingDeleteId = null;
 let pollTimer   = null;
-let filterMode  = 'all'; // todo-model.js FILTERS의 키
+let filterMode  = FILTERS[localStorage.getItem('filterMode')] ? localStorage.getItem('filterMode') : 'all'; // todo-model.js FILTERS의 키 (마지막 선택 기억)
 let doneCollapsed = localStorage.getItem('doneCollapsed') !== 'false'; // 완료됨 섹션 접힘 (기본: 접힘)
 
 // ── DOM ──
@@ -131,14 +132,36 @@ document.getElementById('btnLogout').addEventListener('click', async () => {
 });
 
 // ── 필터 탭 ──
-document.getElementById('filterAll').addEventListener('click', () => setFilter('all'));
-document.getElementById('filterImportant').addEventListener('click', () => setFilter('important'));
+const filterTabs = document.getElementById('filterTabs');
+const filterBtns = {};
+for (const key of Object.keys(FILTERS)) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'filter-tab' + (key === 'overdue' ? ' filter-overdue' : '');
+  btn.dataset.filter = key;
+  btn.addEventListener('click', () => setFilter(key));
+  filterTabs.appendChild(btn);
+  filterBtns[key] = btn;
+}
 
 function setFilter(mode) {
   filterMode = mode;
-  document.getElementById('filterAll').classList.toggle('active', mode === 'all');
-  document.getElementById('filterImportant').classList.toggle('active', mode === 'important');
+  localStorage.setItem('filterMode', mode);
   renderList();
+  filterBtns[mode].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+// 탭 이름 + 개수 갱신 (renderList에서 호출)
+function renderFilterTabs(today) {
+  const counts = filterCounts(store.getTodos(), today);
+  for (const [key, btn] of Object.entries(filterBtns)) {
+    const on = key === filterMode;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+    const n = counts[key];
+    btn.innerHTML = `${FILTER_LABELS[key]}${key !== 'all' && n > 0 ? ` <span class="filter-count">${n}</span>` : ''}`;
+    btn.classList.toggle('has-alert', key === 'overdue' && n > 0);
+  }
 }
 
 document.getElementById('btnNew').addEventListener('click', createTodo);
@@ -509,7 +532,8 @@ function renderList() {
 
   const overdue = countOverdue(all, today);
 
-  const parts = [`${active.length}개 남음`];
+  // 상단 요약은 필터와 무관한 전체 기준 (필터별 개수는 탭에 표시)
+  const parts = [`${sum.undone}개 남음`];
   if (overdue > 0)       parts.push(`지연 ${overdue}`);
   if (sum.doing > 0)     parts.push(`진행 ${sum.doing}`);
   if (sum.hold > 0)      parts.push(`보류 ${sum.hold}`);
@@ -523,8 +547,16 @@ function renderList() {
     if (cur) { updateStatusControl(cur); updateDueHint(); }
   }
 
+  renderFilterTabs(today);
+
   if (visible.length === 0) {
-    todoList.appendChild(emptyItem(q ? '검색 결과가 없습니다' : '할일이 없습니다'));
+    todoList.appendChild(emptyItem(q ? '검색 결과가 없습니다' : FILTER_EMPTY[filterMode]));
+    return;
+  }
+
+  // 완료 탭: 접이식 섹션 없이 완료 항목만 바로 보여준다
+  if (filterMode === 'done') {
+    visible.forEach(todo => todoList.appendChild(todoItem(todo, { q, today })));
     return;
   }
 

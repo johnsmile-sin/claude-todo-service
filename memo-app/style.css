@@ -351,8 +351,28 @@ body {
 .filter-tabs {
   display: flex;
   gap: 8px;
-  padding: 0 2px 4px;
+  padding: 2px 2px 6px;
+  overflow-x: auto;          /* 탭이 많아 좁은 화면에서는 가로 스크롤 */
+  scrollbar-width: none;
+  flex-shrink: 0;
 }
+.filter-tabs::-webkit-scrollbar { display: none; }
+.filter-tab { white-space: nowrap; flex-shrink: 0; }
+.filter-tab:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.filter-count {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 5px;
+  margin-left: 2px;
+  border-radius: 9px;
+  background: rgba(255,255,255,0.25);
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+.filter-tab.active .filter-count { background: #ede9fe; color: #5b21b6; }
+/* 지연 항목이 있으면 '지연' 탭 개수를 빨갛게 */
+.filter-tab.has-alert .filter-count { background: #b3261e; color: #fff; }
 
 .filter-tab {
   padding: 6px 16px;

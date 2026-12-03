@@ -1,7 +1,7 @@
 // 할일 목록 계산 — 화면(DOM)과 무관한 순수 함수
 // 목록 처리 순서: 휴지통 제외 → 검색 → 필터 → 정렬
 
-import { dueInfo } from './date-utils.js';
+import { dueInfo, weekRange, isInRange } from './date-utils.js';
 
 export const STATUSES = ['todo', 'doing', 'hold', 'done'];
 export const STATUS_LABELS = { todo: '대기', doing: '진행', hold: '보류', done: '완료' };
@@ -26,12 +26,42 @@ export function displayTitle(todo) {
 export const isDone    = (t) => statusOf(t) === 'done';
 export const isTrashed = (t) => !!t.deletedAt;
 
-// 필터 목록 — 새 필터(오늘·이번 주·지연·태그 등)는 여기에 추가한다
+// 필터 목록 — 새 필터(태그 등)는 여기에 추가한다
 // 각 필터: (todo, ctx) => boolean, ctx = { today }
+// '오늘'·'이번 주'는 마감일 기준, 이번 주 = 월~일 (사용자 시간대)
 export const FILTERS = {
   all:       () => true,
   important: (t) => !!t.important,
+  today:     (t, { today }) => t.dueDate === today,
+  week:      (t, { today }) => isInRange(t.dueDate, weekRange(today)),
+  overdue:   (t, { today }) => isOverdue(t, today),
+  done:      (t) => isDone(t),
 };
+
+export const FILTER_LABELS = {
+  all: '전체', important: '⭐ 중요', today: '오늘', week: '이번 주', overdue: '지연', done: '완료',
+};
+
+// 필터별 결과가 없을 때 안내 문구
+export const FILTER_EMPTY = {
+  all:       '할일이 없습니다',
+  important: '중요 표시한 할일이 없어요',
+  today:     '오늘 마감인 할일이 없어요',
+  week:      '이번 주 마감인 할일이 없어요',
+  overdue:   '지연된 할일이 없어요 👍',
+  done:      '완료한 할일이 없어요',
+};
+
+// 탭에 표시할 개수: 완료 탭은 완료 개수, 나머지는 '남은(미완료)' 개수
+export function filterCounts(todos, today) {
+  const live = todos.filter(t => !isTrashed(t));
+  const ctx = { today };
+  const out = {};
+  for (const [key, fn] of Object.entries(FILTERS)) {
+    out[key] = live.filter(t => fn(t, ctx) && (key === 'done' || !isDone(t))).length;
+  }
+  return out;
+}
 
 export function matchesQuery(todo, q) {
   if (!q) return true;

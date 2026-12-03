@@ -48,10 +48,8 @@
 
     <main class="main">
       <aside class="sidebar" id="sidebar">
-        <div class="filter-tabs">
-          <button class="filter-tab active" id="filterAll">전체</button>
-          <button class="filter-tab" id="filterImportant">⭐ 중요</button>
-        </div>
+        <!-- 필터 탭은 app.js가 todo-model.js의 FILTERS로 그린다 -->
+        <div class="filter-tabs" id="filterTabs" role="group" aria-label="목록 필터"></div>
         <div class="todo-count" id="todoCount">0개의 할일</div>
         <ul class="todo-list" id="todoList"></ul>
       </aside>

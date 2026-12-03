@@ -6,7 +6,7 @@ import {
   toDateKey, todayKey, addDays, diffDays, weekRange, isInRange, dueInfo, formatDueLabel, formatDateShort,
 } from '../memo-app/date-utils.js';
 import {
-  statusOf, isDone, selectVisible, summarize, compareTodos, dueBadgeClass, firstLine, displayTitle, splitByDone, countOverdue,
+  statusOf, isDone, selectVisible, summarize, compareTodos, dueBadgeClass, firstLine, displayTitle, splitByDone, countOverdue, filterCounts,
 } from '../memo-app/todo-model.js';
 
 // ── 날짜 도구 (C2) ──
@@ -137,6 +137,38 @@ test('마감 배지 색상', () => {
   assert.equal(dueBadgeClass(T({ dueDate: '2026-12-01', status: 'done' }), today), 'due-done');
   assert.equal(dueBadgeClass(T({ dueDate: '2026-12-05' }), today), 'due-soon');
   assert.equal(dueBadgeClass(T({ dueDate: '2026-12-10' }), today), '');
+});
+
+test('스마트 필터: 오늘 / 이번 주(월~일) / 지연 / 완료', () => {
+  const today = '2026-12-03'; // 목요일, 이번 주 = 11/30(월) ~ 12/6(일)
+  const list = [
+    T({ id: 'today',   dueDate: '2026-12-03' }),
+    T({ id: 'sun',     dueDate: '2026-12-06' }),
+    T({ id: 'nextMon', dueDate: '2026-12-07' }),
+    T({ id: 'mon',     dueDate: '2026-11-30' }),             // 이번 주이면서 지연
+    T({ id: 'lastWk',  dueDate: '2026-11-29' }),             // 지난주 일요일, 지연
+    T({ id: 'doneOld', dueDate: '2026-11-29', status: 'done' }),
+    T({ id: 'nodue' }),
+  ];
+  const ids = (filter) => selectVisible(list, { filter, today }).map(t => t.id).sort();
+  assert.deepEqual(ids('today'),   ['today']);
+  assert.deepEqual(ids('week'),    ['mon', 'sun', 'today']);
+  assert.deepEqual(ids('overdue'), ['lastWk', 'mon']);
+  assert.deepEqual(ids('done'),    ['doneOld']);
+});
+
+test('필터 탭 개수: 완료 탭만 완료 개수, 나머지는 미완료만', () => {
+  const today = '2026-12-03';
+  const list = [
+    T({ id: 'a', dueDate: '2026-12-03' }),
+    T({ id: 'b', dueDate: '2026-12-03', status: 'done' }),
+    T({ id: 'c', important: true, deletedAt: '2026-12-01T00:00:00Z' }),
+  ];
+  const c = filterCounts(list, today);
+  assert.equal(c.today, 1);
+  assert.equal(c.done, 1);
+  assert.equal(c.important, 0);
+  assert.equal(c.all, 1);
 });
 
 test('지연 개수: 완료·휴지통·마감 없음 제외', () => {
