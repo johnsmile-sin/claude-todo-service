@@ -32,7 +32,11 @@
         </div>
       </div>
       <div class="header-actions">
-        <input type="text" class="search-input" id="searchInput" placeholder="할일 검색..." aria-label="할일 검색">
+        <input type="text" class="search-input" id="searchInput" placeholder="할일 검색... (#태그)" aria-label="할일 검색">
+        <div class="view-toggle" role="group" aria-label="보기 방식">
+          <button type="button" class="view-btn" data-view="list" aria-pressed="true">☰ 목록</button>
+          <button type="button" class="view-btn" data-view="board" aria-pressed="false">▦ 보드</button>
+        </div>
         <button class="btn-new hidden-mobile" id="btnNew">+ 새 할일</button>
       </div>
     </header>
@@ -59,6 +63,9 @@
         <ul class="todo-list" id="todoList"></ul>
       </aside>
 
+      <!-- 칸반 보드 (보드 보기에서만 표시) -->
+      <section class="board hidden" id="board" aria-label="칸반 보드"></section>
+
       <section class="editor" id="editor">
         <div class="editor-empty" id="editorEmpty">
           <div class="empty-icon">✅</div>
@@ -71,6 +78,7 @@
               <span class="save-status" id="saveStatus"></span>
               <button class="btn-important" id="btnImportant" title="중요 표시">☆ 중요</button>
               <button class="btn-more" id="btnMore" title="더보기" aria-label="더보기" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu">⋯</button>
+              <button class="btn-close-drawer" id="btnCloseDrawer" title="닫기" aria-label="편집 닫기">✕</button>
             </div>
           </div>
           <div class="mobile-title-wrap hidden-desktop">

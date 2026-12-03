@@ -153,7 +153,44 @@ for (const key of Object.keys(FILTERS)) {
   filterBtns[key] = btn;
 }
 
+// ── 보기 방식: 목록 / 보드 ──
+let viewMode = localStorage.getItem('viewMode') === 'board' ? 'board' : 'list';
+const viewBtns = [...document.querySelectorAll('.view-btn')];
+viewBtns.forEach(btn => btn.addEventListener('click', () => setView(btn.dataset.view)));
+document.getElementById('btnCloseDrawer').addEventListener('click', goBackToList);
+applyViewMode();
+
+function setView(mode) {
+  if (mode === viewMode) return;
+  viewMode = mode;
+  localStorage.setItem('viewMode', mode);
+  // 보드에는 휴지통 열이 없으므로 휴지통 탭이면 전체로
+  if (mode === 'board' && filterMode === 'trash') filterMode = 'all';
+  applyViewMode();
+  renderList();
+}
+
+function applyViewMode() {
+  const board = viewMode === 'board';
+  mainApp.classList.toggle('board-mode', board);
+  document.getElementById('board').classList.toggle('hidden', !board);
+  viewBtns.forEach(b => {
+    const on = b.dataset.view === viewMode;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  // 보드로 바꾸면 열려 있던 편집 화면은 서랍으로 계속 보이게
+  if (board && session) mainApp.classList.add('editor-open');
+  if (!board && !isMobile()) mainApp.classList.remove('editor-open');
+}
+
 function setFilter(mode) {
+  // 휴지통은 목록 보기에서만
+  if (mode === 'trash' && viewMode === 'board') {
+    viewMode = 'list';
+    localStorage.setItem('viewMode', 'list');
+    applyViewMode();
+  }
   filterMode = mode;
   localStorage.setItem('filterMode', mode);
   renderList();
@@ -264,7 +301,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (menuOwner) { closeMenu({ restoreFocus: true }); return; }
     if (!deleteModal.classList.contains('hidden')) { closeModal(); return; }
-    if (isMobile()) goBackToList();
+    if (isMobile() || viewMode === 'board') goBackToList();
   }
   // Ctrl+Z: 입력창 밖에서 누르면 마지막 변경(상태 변경·휴지통 이동 등)을 되돌린다
   // (입력창 안에서는 브라우저 기본 글자 되돌리기를 그대로 쓴다)
@@ -292,8 +329,9 @@ function isMobile() {
   return window.innerWidth <= 767;
 }
 
+// 모바일은 화면 전환, 보드 보기는 오른쪽 서랍으로 편집 화면을 연다
 function showEditor() {
-  if (isMobile()) mainApp.classList.add('editor-open');
+  if (isMobile() || viewMode === 'board') mainApp.classList.add('editor-open');
 }
 
 function goBackToList() {
@@ -678,6 +716,11 @@ function renderList() {
   renderScopeBar();
   renderFilterTabs(today);
 
+  if (viewMode === 'board') {
+    renderBoard(visible, { q, today });
+    return;
+  }
+
   if (visible.length === 0) {
     todoList.appendChild(emptyItem(q ? '검색 결과가 없습니다' : FILTER_EMPTY[filterMode]));
     return;
@@ -730,6 +773,74 @@ function renderList() {
     done.forEach(todo => {
       if (!collapsed || todo.id === currentId) todoList.appendChild(todoItem(todo, { q, today }));
     });
+  }
+}
+
+// ════════════════════════════════════════
+//  칸반 보드 (2차-2)
+//  상태별 4열, 카드를 다른 열로 끌어다 놓으면 상태 변경
+// ════════════════════════════════════════
+const boardEl = document.getElementById('board');
+const BOARD_COLUMNS = ['todo', 'doing', 'hold', 'done'];
+const BOARD_DONE_LIMIT = 30; // 완료 열은 최근 완료 30개만
+
+function renderBoard(visible, { q, today }) {
+  boardEl.innerHTML = '';
+  for (const status of BOARD_COLUMNS) {
+    let items = visible.filter(t => statusOf(t) === status);
+    const total = items.length;
+    if (status === 'done') {
+      items = items
+        .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''))
+        .slice(0, BOARD_DONE_LIMIT);
+    }
+
+    const col = document.createElement('div');
+    col.className = `board-col board-${status}`;
+    col.dataset.status = status;
+    col.innerHTML = `
+      <div class="board-col-head">
+        <span class="board-col-title">${STATUS_LABELS[status]}</span>
+        <span class="board-col-count">${total}</span>
+      </div>
+      <ul class="board-cards" aria-label="${STATUS_LABELS[status]} ${total}개"></ul>`;
+    const ul = col.querySelector('ul');
+
+    items.forEach(todo => {
+      const li = todoItem(todo, { q, today });
+      li.draggable = true;
+      li.addEventListener('dragstart', (e) => {
+        e.dataTransfer.setData('text/plain', todo.id);
+        e.dataTransfer.effectAllowed = 'move';
+        li.classList.add('dragging');
+      });
+      li.addEventListener('dragend', () => li.classList.remove('dragging'));
+      ul.appendChild(li);
+    });
+    if (status === 'done' && total > BOARD_DONE_LIMIT) {
+      const more = document.createElement('li');
+      more.className = 'board-more';
+      more.textContent = `최근 ${BOARD_DONE_LIMIT}개만 표시 · 나머지는 목록의 '완료' 탭에서`;
+      ul.appendChild(more);
+    }
+    if (total === 0) {
+      const empty = document.createElement('li');
+      empty.className = 'board-empty';
+      empty.textContent = '여기로 끌어다 놓기';
+      ul.appendChild(empty);
+    }
+
+    // 끌어다 놓기
+    col.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; col.classList.add('drop-target'); });
+    col.addEventListener('dragleave', (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove('drop-target'); });
+    col.addEventListener('drop', (e) => {
+      e.preventDefault();
+      col.classList.remove('drop-target');
+      const id = e.dataTransfer.getData('text/plain');
+      if (id) setStatus(id, status);
+    });
+
+    boardEl.appendChild(col);
   }
 }
 

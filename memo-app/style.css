@@ -1050,6 +1050,109 @@ body {
 }
 .scope-tag:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
+/* ───── 보기 전환 (목록 / 보드) ───── */
+.view-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  background: rgba(0,0,0,0.18);
+  border: 1.5px solid rgba(255,255,255,0.4);
+  border-radius: 30px;
+  padding: 3px;
+  gap: 2px;
+}
+.view-btn {
+  padding: 7px 14px;
+  border: none;
+  border-radius: 24px;
+  background: transparent;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.view-btn.active { background: #fff; color: #5b21b6; }
+.view-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ───── 칸반 보드 ───── */
+.board {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(230px, 1fr));
+  gap: 14px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.board-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: rgba(0,0,0,0.2);
+  border: 2px solid transparent;
+  border-radius: 18px;
+  transition: border-color 0.15s, background 0.15s;
+}
+.board-col.drop-target { border-color: #fff; background: rgba(0,0,0,0.3); }
+.board-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px 6px;
+  color: #fff;
+  font-weight: 800;
+  font-size: 14px;
+}
+.board-col-head::before {
+  content: '';
+  width: 10px; height: 10px; border-radius: 50%;
+  margin-right: 8px;
+  background: #e5e5e5;
+}
+.board-doing .board-col-head::before { background: #60a5fa; }
+.board-hold  .board-col-head::before { background: #f59e0b; }
+.board-done  .board-col-head::before { background: #4ade80; }
+.board-col-title { flex: 1; }
+.board-col-count {
+  min-width: 24px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.25);
+  font-size: 12px;
+  text-align: center;
+}
+.board-cards {
+  list-style: none;
+  flex: 1;
+  min-height: 60px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 10px 12px;
+}
+.board-cards .todo-item { cursor: grab; }
+.board-cards .todo-item:hover { transform: none; }
+.board-cards .todo-item.dragging { opacity: 0.5; cursor: grabbing; }
+.board-empty, .board-more {
+  list-style: none;
+  padding: 14px 8px;
+  text-align: center;
+  font-size: 12px;
+  color: #fff;
+  border: 1.5px dashed rgba(255,255,255,0.4);
+  border-radius: 12px;
+}
+.board-more { border: none; padding: 6px; }
+
+/* 보드 보기: 목록 대신 보드, 사이드바는 위쪽 도구줄(필터·프로젝트)로만 */
+.app.board-mode .main { flex-direction: column; gap: 10px; }
+.app.board-mode .sidebar { width: 100%; flex: 0 0 auto; overflow: visible; }
+.app.board-mode .todo-list { display: none; }
+
+.btn-close-drawer { display: none; }
+
 /* ───── 일정 입력 ───── */
 .date-wrap {
   display: flex;
@@ -1292,12 +1395,54 @@ mark.highlight { background: #ffe066; border-radius: 3px; color: #333; padding: 
   .subtask-wrap { padding: 12px 16px; }
   .classify-wrap { padding: 10px 16px; }
   .classify-tags { min-width: 100%; }
+
+  /* 모바일 보드: 열을 가로로 넘겨 보기 */
+  .view-btn { padding: 7px 10px; }
+  .app.board-mode .sidebar { position: static; transform: none; padding: 8px 16px 0; }
+  .app.board-mode.editor-open .sidebar { transform: none; }
+  .board {
+    grid-template-columns: repeat(4, 82vw);
+    padding: 0 16px 90px;
+    scroll-snap-type: x mandatory;
+  }
+  .board-col { scroll-snap-align: center; }
   .subtask-del { opacity: 1; } /* 터치 화면은 hover가 없으므로 항상 표시 */
   .status-btn { padding: 7px 12px; }
   .modal-box { padding: 28px 24px; min-width: 260px; }
 
   .auth-card { padding: 32px 24px; }
   .auth-logo { font-size: 36px; }
+}
+
+@media (min-width: 768px) {
+  /* 보드 보기의 편집 화면: 오른쪽 서랍 */
+  .app.board-mode .editor {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(560px, 94vw);
+    z-index: 60;
+    padding: 14px;
+    transform: translateX(105%);
+    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+    visibility: hidden;
+  }
+  .app.board-mode.editor-open .editor { transform: none; visibility: visible; }
+  .app.board-mode .editor-content { box-shadow: -8px 0 40px rgba(0,0,0,0.3); }
+  .app.board-mode .btn-close-drawer {
+    display: inline-block;
+    width: 34px;
+    height: 34px;
+    border: none;
+    border-radius: 50%;
+    background: #f4f4f6;
+    color: #333;
+    font-size: 15px;
+    cursor: pointer;
+  }
+  .app.board-mode .btn-close-drawer:hover { background: #e8e8ee; }
+  .app.board-mode .btn-close-drawer:focus-visible { outline: 2px solid #7e22ce; outline-offset: 2px; }
 }
 
 @media (min-width: 768px) {
