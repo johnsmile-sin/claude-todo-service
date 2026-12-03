@@ -844,8 +844,7 @@ body {
   gap: 8px;
   padding: 14px 24px;
   border-bottom: 1px solid #ebebeb;
-  max-height: 42%;
-  flex-shrink: 0;
+  flex-shrink: 0; /* 높이 제한 없음 — 편집 영역 전체가 스크롤된다 */
 }
 .subtask-head { display: flex; align-items: center; gap: 10px; }
 .subtask-progress-text { font-size: 12px; font-weight: 600; color: #595959; }
@@ -865,13 +864,46 @@ body {
 .btn-link:disabled { color: #9a9a9a; cursor: not-allowed; }
 .btn-link:focus-visible { outline: 2px solid #7e22ce; }
 
+/* AI 추출 (3차-2) */
+.btn-ai {
+  padding: 4px 10px;
+  border: 1.5px solid #c4b5fd;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f5f3ff, #fdf2f8);
+  color: #6b21a8;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-ai:hover:not(:disabled) { border-color: #7e22ce; }
+.btn-ai:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn-ai:focus-visible { outline: 2px solid #7e22ce; outline-offset: 2px; }
+.ai-panel {
+  border: 1.5px solid #ddd6fe;
+  background: #faf8ff;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.ai-loading { font-size: 13px; color: #5b21b6; font-weight: 600; }
+.ai-head { font-size: 13px; font-weight: 800; color: #5b21b6; margin-bottom: 6px; }
+.ai-head small { font-weight: 500; color: #595959; margin-left: 4px; }
+.ai-list { list-style: none; display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow-y: auto; }
+.ai-list label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #333; padding: 3px 2px; cursor: pointer; }
+.ai-list input { width: 16px; height: 16px; accent-color: #7e22ce; }
+.ai-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 8px; }
+.ai-actions .btn-link { margin-left: 0; }
+.btn-primary.btn-sm { padding: 7px 14px; font-size: 13px; border-radius: 12px; background: #7e22ce; }
+.btn-primary.btn-sm:hover { background: #6b21a8; }
+
 .subtask-list {
   list-style: none;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-height: 0;
+  max-height: 280px; /* 항목이 아주 많을 때만 목록 안에서 스크롤 */
 }
 .subtask-item {
   display: flex;

@@ -24,10 +24,17 @@ function loadServiceAccount() {
   };
 }
 
-admin.initializeApp({
-  credential: admin.credential.cert(loadServiceAccount()),
-  databaseURL: (process.env.FIREBASE_DATABASE_URL || '').replace(/\/$/, '') || undefined,
-});
+// 키 형식이 잘못돼도 서버는 뜨게 한다: 로그인·할일(사용자 토큰 사용)은 계속 동작하고,
+// 서비스 계정이 필요한 회원가입·팀 기능만 실패한다. /api/health?deep=1 에서 원인 확인 가능
+const databaseURL = (process.env.FIREBASE_DATABASE_URL || '').replace(/\/$/, '') || undefined;
+let credentialError = null;
+try {
+  admin.initializeApp({ credential: admin.credential.cert(loadServiceAccount()), databaseURL });
+} catch (err) {
+  credentialError = err;
+  console.error('[firebase-admin] 서비스 계정 키를 읽지 못했습니다 — 회원가입·팀 기능이 동작하지 않습니다:', err.message);
+  admin.initializeApp({ projectId: loadServiceAccount().projectId || process.env.FIREBASE_PROJECT_ID, databaseURL });
+}
 
 const auth   = admin.auth();
 const DB_URL = (process.env.FIREBASE_DATABASE_URL || '').replace(/\/$/, '');
@@ -63,6 +70,7 @@ async function adminDb(method, path, body) {
 
 // 키 점검용: 저장된 서비스 계정으로 '지금' 새 토큰을 받아 본다 (SDK의 토큰 캐시를 쓰지 않음)
 async function checkCredentialFresh() {
+  if (credentialError) throw credentialError;
   const cred = admin.credential.cert(loadServiceAccount());
   const token = await cred.getAccessToken();
   return !!(token && token.access_token);

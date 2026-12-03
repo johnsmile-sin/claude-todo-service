@@ -62,7 +62,7 @@ const dueHint       = document.getElementById('dueHint');
 const showError = (msg) => showToast(msg, { type: 'error' });
 store.setErrorHandler(showError);
 store.subscribe(() => renderList());
-subtasks.init({ notesGetter: () => bodyInput.value });
+subtasks.init({ notesGetter: () => bodyInput.value, titleGetter: () => (titleInput.value || titleInputMb.value).trim() });
 classify.init();
 report.init();
 // 알림을 누르면 그 할일을 연다 (휴지통·다른 필터에 가려져 있으면 전체 목록으로)
