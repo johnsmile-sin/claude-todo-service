@@ -45,6 +45,7 @@ app.get('/api/health', async (req, res) => {
         adminReason: reason,
         databaseUrl: !!process.env.FIREBASE_DATABASE_URL,
         aiKey: !!process.env.ANTHROPIC_API_KEY,
+        check: 'fresh', // 캐시 없이 새 토큰으로 점검한 결과라는 표시
       };
     }
     const { at, ...rest } = deepCache;
