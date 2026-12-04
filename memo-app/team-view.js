@@ -1,5 +1,5 @@
 ﻿// 팀 공간 (3차): 공간 전환 + 팀 관리 창
-// - 공간: '👤 내 할일' 또는 팀. 선택은 기억한다
+// - 공간: '내 할일' 또는 팀. 선택은 기억한다
 // - 팀 관리: 팀 만들기, 이메일로 팀원 추가(팀장), 내보내기/나가기, 이름 변경, 팀 삭제(팀장)
 
 import { api, setSpace } from './api.js';
@@ -80,9 +80,9 @@ async function switchTo(id) {
 
 function renderSelect() {
   spaceSelect.innerHTML =
-    `<option value="">👤 내 할일</option>` +
-    teams.map(t => `<option value="${esc(t.id)}">👥 ${esc(t.name)}</option>`).join('') +
-    `<option value="${MANAGE}">⚙ 팀 만들기·관리…</option>`;
+    `<option value="">내 할일</option>` +
+    teams.map(t => `<option value="${esc(t.id)}">팀: ${esc(t.name)}</option>`).join('') +
+    `<option value="${MANAGE}">팀 만들기·관리…</option>`;
   spaceSelect.value = currentId;
   spaceSelect.classList.toggle('team', !!currentId);
 }
@@ -109,7 +109,7 @@ function renderManager() {
     `<button type="button" class="team-tab${t.id === managing ? ' active' : ''}" data-id="${esc(t.id)}">${esc(t.name)}</button>`).join('');
 
   body.innerHTML = `
-    <div class="team-tabs">${tabs}<button type="button" class="team-tab${!team ? ' active' : ''}" data-id="">＋ 새 팀</button></div>
+    <div class="team-tabs">${tabs}<button type="button" class="team-tab${!team ? ' active' : ''}" data-id="">+ 새 팀</button></div>
     ${team ? teamDetail(team) : createForm()}
   `;
 
@@ -199,7 +199,7 @@ function teamDetail(team) {
   return `
     <div class="team-detail">
       <div class="team-detail-head">
-        <h3>👥 ${esc(team.name)}</h3>
+        <h3>${esc(team.name)}</h3>
         ${team.id === currentId
           ? '<span class="team-current">지금 보는 공간</span>'
           : '<button type="button" class="btn-restore" id="btnUseTeam">이 팀 공간으로 이동</button>'}
@@ -224,7 +224,7 @@ function createForm() {
   return `
     <form id="teamCreateForm" class="team-create">
       <h3>새 팀 만들기</h3>
-      <p class="team-help">팀을 만들면 팀원을 이메일로 추가하고, 할일을 함께 보며 담당자를 정할 수 있어요.<br>개인 할일(👤 내 할일)은 팀원에게 보이지 않아요.</p>
+      <p class="team-help">팀을 만들면 팀원을 이메일로 추가하고, 할일을 함께 보며 담당자를 정할 수 있어요.<br>개인 할일('내 할일')은 팀원에게 보이지 않아요.</p>
       <div class="team-form">
         <label class="sr-only" for="teamName">팀 이름</label>
         <input id="teamName" type="text" maxlength="30" placeholder="팀 이름 (예: 경영지원팀)" required>

@@ -4,6 +4,7 @@
 import * as store from './store.js';
 import { todayKey, fromDateKey } from './date-utils.js';
 import { weeklyReport } from './report-model.js';
+import { icon } from './icons.js';
 
 const modal   = document.getElementById('reportModal');
 const body    = document.getElementById('reportBody');
@@ -12,7 +13,6 @@ const btnClose = document.getElementById('btnReportClose');
 const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'];
 
 let lastFocus = null;
-let showTable = false;
 
 export function init() {
   btnOpen.addEventListener('click', open);
@@ -47,16 +47,17 @@ function render() {
     <p class="report-range">이번 주 · ${md(r.week.start)} ~ ${md(r.week.end)}</p>
 
     <div class="stat-grid">
-      ${tile('완료', `${r.completed}<small>개</small>`, diffText)}
-      ${tile('마감 완료율', r.rate === null ? '—' : `${r.rate}<small>%</small>`,
-             r.rate === null ? '이번 주 마감인 할일이 없어요' : `이번 주 마감 ${r.dueTotal}개 중 ${r.dueDone}개 완료`)}
-      ${tile('기한 내 완료', r.onTimeRate === null ? '—' : `${r.onTimeRate}<small>%</small>`,
-             r.onTimeRate === null ? '마감일 있는 완료가 없어요' : `${r.onTimeTotal}개 중 ${r.onTime}개가 마감 전 완료`)}
+      ${tile('이번 주 완료', `${r.completed}<small>개</small>`, diffText)}
+      ${tile('마감 달성률', r.rate === null ? '—' : `${r.rate}<small>%</small>`,
+             r.rate === null ? '이번 주가 마감인 할일이 없어요' : `이번 주가 마감인 ${r.dueTotal}개 중 ${r.dueDone}개를 끝냈어요`)}
+      ${tile('제때 완료율', r.onTimeRate === null ? '—' : `${r.onTimeRate}<small>%</small>`,
+             r.onTimeRate === null ? '이번 주에 끝낸 일 중 마감일 있는 일이 없어요' : `이번 주에 끝낸 ${r.onTimeTotal}개 중 ${r.onTime}개가 마감일 안에 끝났어요`)}
       ${tile('연속 달성', `${r.streak}<small>일</small>`,
              r.streak === 0 ? '오늘 하나 완료하면 시작돼요'
-               : r.streakToday ? '오늘도 달성했어요 🔥' : '오늘 하나 완료하면 이어져요')}
+               : r.streakToday ? '오늘도 달성했어요' : '오늘 하나 완료하면 이어져요')}
     </div>
-    ${r.overdue > 0 ? `<p class="report-alert" role="status">⚠ 지금 지연된 할일이 ${r.overdue}개 있어요</p>` : ''}
+    ${r.unknownCompleted > 0 ? `<p class="report-note">완료 시각이 기록되기 전(12월 3일 이전)에 끝낸 ${r.unknownCompleted}개는 완료일을 알 수 없어 집계에서 뺐어요</p>` : ''}
+    ${r.overdue > 0 ? `<p class="report-alert" role="status">${icon('alert')}지금 지연된 할일이 ${r.overdue}개 있어요</p>` : ''}
 
     <div class="report-charts">
       ${barChart({
@@ -64,7 +65,7 @@ function render() {
         bars: r.days.map((d, i) => ({
           axis: d.today ? `${WEEKDAYS[i]}·오늘` : WEEKDAYS[i],
           value: d.count,
-          tip: `${md(d.key)} (${WEEKDAYS[i]}) · ${d.count}개 완료`,
+          tip: d.future ? `${md(d.key)} (${WEEKDAYS[i]}) · 아직 오지 않은 날` : `${md(d.key)} (${WEEKDAYS[i]}) · ${d.count}개 완료`,
           muted: d.future,
           strong: d.today,
         })),
@@ -80,11 +81,11 @@ function render() {
       })}
     </div>
 
-    <button type="button" class="btn-link report-table-toggle" aria-expanded="${showTable}">${showTable ? '표 숨기기' : '표로 보기'}</button>
-    ${showTable ? tables(r) : ''}
+    <details class="report-details">
+      <summary>표로 보기</summary>
+      ${tables(r)}
+    </details>
   `;
-
-  body.querySelector('.report-table-toggle').addEventListener('click', () => { showTable = !showTable; render(); });
 }
 
 function tile(label, value, sub) {
@@ -98,16 +99,20 @@ function tile(label, value, sub) {
 
 // 단일 계열 막대 차트: 막대 끝 4px 둥글게, 막대 사이 간격, 최댓값과 강조 막대만 숫자 직접 표시
 function barChart({ title, bars }) {
-  const max = Math.max(1, ...bars.map(b => b.value));
+  const max = Math.max(1, ...bars.map(b => b.value || 0));
   const maxIdx = bars.findIndex(b => b.value === max && b.value > 0);
   const cols = bars.map((b, i) => {
     const h = b.value ? Math.max(4, Math.round((b.value / max) * 100)) : 0;
     const showValue = b.value > 0 && (i === maxIdx || b.strong);
+    // 값이 없는 날(아직 오지 않은 날)은 0 막대 대신 '—'
+    const plot = b.value === null
+      ? '<span class="bar-none" aria-hidden="true">—</span>'
+      : `<div class="bar" style="height:${h}%"></div>`;
     return `
       <div class="bar-col${b.muted ? ' muted' : ''}${b.strong ? ' strong' : ''}" tabindex="0" role="img" aria-label="${b.tip}" data-tip="${b.tip}">
         <div class="bar-area">
           ${showValue ? `<span class="bar-value" style="bottom:${h}%">${b.value}</span>` : ''}
-          <div class="bar" style="height:${h}%"></div>
+          ${plot}
         </div>
         <div class="bar-axis">${b.axis}</div>
       </div>`;
@@ -120,7 +125,7 @@ function barChart({ title, bars }) {
 }
 
 function tables(r) {
-  const dayRows  = r.days.map((d, i) => `<tr><td>${md(d.key)} (${WEEKDAYS[i]})</td><td>${d.count}</td></tr>`).join('');
+  const dayRows  = r.days.map((d, i) => `<tr><td>${md(d.key)} (${WEEKDAYS[i]})</td><td>${d.count === null ? '—' : d.count}</td></tr>`).join('');
   const weekRows = r.weeks.map(w => `<tr><td>${md(w.start)} ~ ${md(w.end)}</td><td>${w.count}</td></tr>`).join('');
   return `
     <div class="report-tables">

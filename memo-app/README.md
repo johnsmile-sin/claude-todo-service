@@ -160,7 +160,8 @@ Firebase (Authentication + Realtime Database)
 | `title`, `notes` | 제목(200자), 메모(20000자) |
 | `status` | `todo` / `doing` / `hold` / `done` |
 | `done` | 예전 화면 호환용. 서버가 `status`와 항상 맞춤 |
-| `completedAt` | 완료 시각 (완료 해제 시 삭제) |
+| `completedAt` | 완료 시각 (완료 해제 시 삭제). 2026-12-03 13:30 KST 이전 값은 이전 때 채운 추정값이라 주간 리포트에서 제외 |
+| `reopenStatus` | 완료 직전 상태(`doing`/`hold`). 체크를 풀면 이 상태로 돌아감, 없으면 `todo` |
 | `dueDate` | `YYYY-MM-DD` 또는 빈 값 |
 | `important` | 중요 여부 |
 | `subtasks` | `{ [id]: { title, done, order } }` 최대 100개 |

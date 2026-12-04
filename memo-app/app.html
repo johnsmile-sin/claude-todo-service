@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MY TODO</title>
   <link rel="stylesheet" href="style.css">
+  <!-- 배경 테마를 그리기 전에 적용 (깜빡임 방지) -->
+  <script>document.documentElement.dataset.theme = localStorage.getItem('theme') === 'calm' ? 'calm' : 'gradient';</script>
 </head>
 <body>
 
@@ -20,45 +22,62 @@
       <div class="header-top">
         <h1 class="logo">MY TODO</h1>
         <div class="user-bar">
-          <span class="user-badge" id="userBadge"></span>
-          <button class="btn-logout" id="btnReminders" aria-pressed="false" title="마감 전날·당일·지연 알림">🔕 알림</button>
-          <button class="btn-logout" id="btnReport" aria-haspopup="dialog" aria-label="주간 리포트">📊<span class="btn-text"> 리포트</span></button>
-          <button class="btn-logout" id="btnLogout">로그아웃</button>
+          <!-- 알림·리포트는 아이콘 버튼, 계정은 아바타+이름 (이메일은 메뉴 안에서만 — 화면 공유 시 노출 줄이기) -->
+          <button class="icon-btn" id="btnReminders" aria-pressed="false" title="마감 전날·당일·지연 알림"><svg class="ic"><use href="#i-bell-off"/></svg></button>
+          <button class="icon-btn" id="btnReport" aria-haspopup="dialog" aria-label="주간 리포트" title="주간 리포트"><svg class="ic"><use href="#i-chart"/></svg></button>
+          <button class="user-chip" id="btnUser" aria-haspopup="menu" aria-expanded="false" aria-controls="userMenu">
+            <span class="avatar" id="userAvatar" aria-hidden="true"></span>
+            <span class="user-name" id="userName"></span>
+            <svg class="ic ic-sm"><use href="#i-chevron"/></svg>
+          </button>
         </div>
       </div>
       <div class="header-actions">
         <input type="text" class="search-input" id="searchInput" placeholder="할일 검색... (#태그)" aria-label="할일 검색">
         <div class="view-toggle" role="group" aria-label="보기 방식">
-          <button type="button" class="view-btn" data-view="list" aria-pressed="true">☰ 목록</button>
-          <button type="button" class="view-btn" data-view="board" aria-pressed="false">▦ 보드</button>
+          <button type="button" class="view-btn" data-view="list" aria-pressed="true"><svg class="ic"><use href="#i-list"/></svg>목록</button>
+          <button type="button" class="view-btn" data-view="board" aria-pressed="false"><svg class="ic"><use href="#i-board"/></svg>보드</button>
         </div>
-        <button class="btn-new hidden-mobile" id="btnNew">+ 새 할일</button>
+        <button class="btn-new hidden-mobile" id="btnNew"><svg class="ic"><use href="#i-plus"/></svg>새 할일</button>
       </div>
     </header>
 
     <header class="header header-editor hidden-desktop">
-      <button class="btn-back" id="btnBack">← 목록</button>
+      <button class="btn-back" id="btnBack"><svg class="ic"><use href="#i-back"/></svg>목록</button>
       <div class="toolbar-actions">
         <span class="save-status" id="saveStatusMobile"></span>
-        <button class="btn-important-mobile" id="btnImportantMobile" title="중요 표시" aria-label="중요 표시">☆</button>
-        <button class="btn-more-mobile" id="btnMoreMobile" title="더보기" aria-label="더보기" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu">⋯</button>
+        <button class="btn-important-mobile" id="btnImportantMobile" title="중요 표시" aria-label="중요 표시" aria-pressed="false"><svg class="ic"><use href="#i-star"/></svg></button>
+        <button class="btn-more-mobile" id="btnMoreMobile" title="더보기" aria-label="더보기" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu"><svg class="ic"><use href="#i-more"/></svg></button>
       </div>
     </header>
 
     <main class="main">
       <aside class="sidebar" id="sidebar">
-        <!-- 공간 전환: 내 할일 / 팀 (3차) -->
-        <label class="sr-only" for="spaceSelect">공간</label>
-        <select class="space-select" id="spaceSelect"></select>
+        <div class="sidebar-tools">
+          <!-- 공간 전환: 내 할일 / 팀 (3차) — 작은 칩으로 -->
+          <label class="chip-select" id="spaceChip">
+            <span class="chip-select-label">보기 범위</span>
+            <select class="space-select" id="spaceSelect" aria-label="보기 범위"></select>
+            <svg class="ic ic-sm"><use href="#i-chevron"/></svg>
+          </label>
+          <!-- 프로젝트·태그로 묶어 보기 (프로젝트나 태그가 하나라도 있을 때만 표시) -->
+          <span class="scope-bar hidden" id="scopeBar">
+            <label class="chip-select" id="projectChip">
+              <svg class="ic ic-sm"><use href="#i-folder"/></svg>
+              <select class="project-filter" id="projectFilter" aria-label="프로젝트로 묶어 보기"></select>
+              <svg class="ic ic-sm"><use href="#i-chevron"/></svg>
+            </label>
+            <button type="button" class="scope-tag hidden" id="scopeTag" aria-label="태그 필터 해제"></button>
+          </span>
+        </div>
         <!-- 필터 탭은 app.js가 todo-model.js의 FILTERS로 그린다 -->
         <div class="filter-tabs" id="filterTabs" role="group" aria-label="목록 필터"></div>
-        <!-- 프로젝트·태그로 묶어 보기 (프로젝트나 태그가 하나라도 있을 때만 표시) -->
-        <div class="scope-bar hidden" id="scopeBar">
-          <select class="project-filter" id="projectFilter" aria-label="프로젝트로 묶어 보기"></select>
-          <button type="button" class="scope-tag hidden" id="scopeTag" aria-label="태그 필터 해제"></button>
-        </div>
         <div class="todo-count" id="todoCount">0개의 할일</div>
         <ul class="todo-list" id="todoList"></ul>
+        <!-- 휴지통은 필터가 아니라 별도 공간이라 목록 아래에 둔다 -->
+        <button type="button" class="sidebar-trash" id="btnTrash" aria-pressed="false">
+          <svg class="ic"><use href="#i-trash"/></svg><span id="trashLabel">휴지통</span>
+        </button>
       </aside>
 
       <!-- 칸반 보드 (보드 보기에서만 표시) -->
@@ -66,7 +85,7 @@
 
       <section class="editor" id="editor">
         <div class="editor-empty" id="editorEmpty">
-          <div class="empty-icon">✅</div>
+          <svg class="ic empty-icon"><use href="#i-check-circle"/></svg>
           <p>새 할일을 만들거나 기존 할일을 선택하세요</p>
         </div>
         <div class="editor-content hidden" id="editorContent">
@@ -74,48 +93,51 @@
             <input type="text" class="title-input" id="titleInput" placeholder="할일을 입력하세요..." aria-label="제목">
             <div class="toolbar-actions">
               <span class="save-status" id="saveStatus"></span>
-              <button class="btn-important" id="btnImportant" title="중요 표시">☆ 중요</button>
-              <button class="btn-more" id="btnMore" title="더보기" aria-label="더보기" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu">⋯</button>
-              <button class="btn-close-drawer" id="btnCloseDrawer" title="닫기" aria-label="편집 닫기">✕</button>
+              <button class="btn-important" id="btnImportant" title="중요 표시" aria-pressed="false"><svg class="ic"><use href="#i-star"/></svg><span>중요</span></button>
+              <button class="btn-more" id="btnMore" title="더보기" aria-label="더보기" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu"><svg class="ic"><use href="#i-more"/></svg></button>
+              <button class="btn-close-drawer" id="btnCloseDrawer" title="닫기" aria-label="편집 닫기"><svg class="ic"><use href="#i-x"/></svg></button>
             </div>
           </div>
           <div class="mobile-title-wrap hidden-desktop">
             <input type="text" class="title-input" id="titleInputMobile" placeholder="할일을 입력하세요..." aria-label="제목">
           </div>
-          <div class="status-wrap">
-            <span class="date-label" id="statusLabel">상태</span>
-            <div class="status-group" id="statusGroup" role="group" aria-labelledby="statusLabel">
-              <button type="button" class="status-btn" data-status="todo"  aria-pressed="false">대기</button>
-              <button type="button" class="status-btn" data-status="doing" aria-pressed="false">진행</button>
-              <button type="button" class="status-btn" data-status="hold"  aria-pressed="false">보류</button>
-              <button type="button" class="status-btn" data-status="done"  aria-pressed="false">완료</button>
-            </div>
-            <span class="status-hint hidden" id="statusHint">제목을 입력하면 선택할 수 있어요</span>
-          </div>
-          <div class="classify-wrap" id="classifyWrap">
-            <div class="classify-field hidden" id="assigneeField">
-              <label class="date-label" for="assigneeSelect">🙋 담당자</label>
-              <select class="assignee-select" id="assigneeSelect"></select>
-            </div>
-            <div class="classify-field">
-              <label class="date-label" for="projectInput">📁 프로젝트</label>
-              <input type="text" class="project-input" id="projectInput" list="projectOptions" maxlength="30" placeholder="없음" autocomplete="off">
-              <datalist id="projectOptions"></datalist>
-            </div>
-            <div class="classify-field classify-tags">
-              <label class="date-label" for="tagInput">🏷 태그</label>
-              <div class="tag-box" id="tagBox">
-                <input type="text" class="tag-input" id="tagInput" list="tagOptions" maxlength="20" placeholder="입력 후 Enter" autocomplete="off">
+          <!-- 속성: 넓으면 2열, 좁으면(보드 서랍·모바일) 1열 -->
+          <div class="props">
+            <div class="prop prop-status">
+              <span class="prop-label" id="statusLabel">상태</span>
+              <div class="status-group" id="statusGroup" role="group" aria-labelledby="statusLabel">
+                <button type="button" class="status-btn" data-status="todo"  aria-pressed="false">대기</button>
+                <button type="button" class="status-btn" data-status="doing" aria-pressed="false">진행</button>
+                <button type="button" class="status-btn" data-status="hold"  aria-pressed="false">보류</button>
+                <button type="button" class="status-btn" data-status="done"  aria-pressed="false">완료</button>
               </div>
-              <datalist id="tagOptions"></datalist>
+              <span class="status-hint hidden" id="statusHint">제목을 입력하면 선택할 수 있어요</span>
             </div>
-          </div>
-          <div class="date-wrap">
-            <label class="date-label" for="dateInput">📅 일정</label>
-            <input type="date" class="date-input" id="dateInput">
-            <span class="due-badge hidden" id="dueHint" aria-live="polite"></span>
-            <label class="sr-only" for="recurrenceSelect">반복</label>
-            <select class="recurrence-select" id="recurrenceSelect" title="반복"></select>
+            <div class="prop prop-date">
+              <label class="prop-label" for="dateInput"><svg class="ic ic-sm"><use href="#i-calendar"/></svg>일정</label>
+              <input type="date" class="date-input" id="dateInput">
+              <span class="due-badge hidden" id="dueHint" aria-live="polite"></span>
+              <label class="sr-only" for="recurrenceSelect">반복</label>
+              <select class="recurrence-select" id="recurrenceSelect" title="반복"></select>
+            </div>
+            <div class="classify-wrap" id="classifyWrap">
+              <div class="prop hidden" id="assigneeField">
+                <label class="prop-label" for="assigneeSelect"><svg class="ic ic-sm"><use href="#i-user"/></svg>담당자</label>
+                <select class="assignee-select" id="assigneeSelect"></select>
+              </div>
+              <div class="prop">
+                <label class="prop-label" for="projectInput"><svg class="ic ic-sm"><use href="#i-folder"/></svg>프로젝트</label>
+                <input type="text" class="project-input" id="projectInput" list="projectOptions" maxlength="30" placeholder="없음" autocomplete="off">
+                <datalist id="projectOptions"></datalist>
+              </div>
+              <div class="prop prop-tags">
+                <label class="prop-label" for="tagInput"><svg class="ic ic-sm"><use href="#i-tag"/></svg>태그</label>
+                <div class="tag-box" id="tagBox">
+                  <input type="text" class="tag-input" id="tagInput" list="tagOptions" maxlength="20" placeholder="입력 후 Enter" autocomplete="off">
+                </div>
+                <datalist id="tagOptions"></datalist>
+              </div>
+            </div>
           </div>
           <div class="subtask-wrap" id="subtaskWrap">
             <div class="subtask-head">
@@ -140,15 +162,15 @@
     </main>
 
     <!-- 모바일 하단 고정 새 할일 버튼 -->
-    <button class="fab-new hidden-desktop" id="btnNewFab" aria-label="새 할일">+</button>
+    <button class="fab-new hidden-desktop" id="btnNewFab" aria-label="새 할일"><svg class="ic"><use href="#i-plus"/></svg></button>
   </div>
 
   <!-- 팀 관리 (3차) — 확인 창보다 아래에 두지 않도록 위쪽에 배치 -->
   <div class="modal-overlay hidden" id="teamModal" role="dialog" aria-modal="true" aria-labelledby="teamTitle">
     <div class="report-box team-box">
       <div class="report-head">
-        <h2 id="teamTitle">👥 팀 관리</h2>
-        <button type="button" class="report-close" id="btnTeamClose" aria-label="팀 관리 닫기">✕</button>
+        <h2 id="teamTitle"><svg class="ic"><use href="#i-users"/></svg>팀 관리</h2>
+        <button type="button" class="report-close" id="btnTeamClose" aria-label="팀 관리 닫기"><svg class="ic"><use href="#i-x"/></svg></button>
       </div>
       <div id="teamBody"></div>
     </div>
@@ -158,8 +180,8 @@
   <div class="modal-overlay hidden" id="reportModal" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
     <div class="report-box">
       <div class="report-head">
-        <h2 id="reportTitle">📊 주간 리포트</h2>
-        <button type="button" class="btn-close-drawer report-close" id="btnReportClose" aria-label="리포트 닫기">✕</button>
+        <h2 id="reportTitle"><svg class="ic"><use href="#i-chart"/></svg>주간 리포트</h2>
+        <button type="button" class="report-close" id="btnReportClose" aria-label="리포트 닫기"><svg class="ic"><use href="#i-x"/></svg></button>
       </div>
       <div id="reportBody"></div>
     </div>
@@ -167,7 +189,24 @@
 
   <!-- 편집 화면 '⋯' 메뉴 (데스크탑·모바일 버튼이 공유) -->
   <div class="menu hidden" id="moreMenu" role="menu" aria-label="할일 메뉴">
-    <button type="button" class="menu-item menu-danger" id="menuTrash" role="menuitem">🗑 휴지통으로 이동</button>
+    <button type="button" class="menu-item menu-danger" id="menuTrash" role="menuitem"><svg class="ic"><use href="#i-trash"/></svg>휴지통으로 이동</button>
+  </div>
+
+  <!-- 카드 '⋯' 메뉴: 끌어다 놓기 대신 상태 변경 (터치·키보드 사용자용). 내용은 app.js가 채운다 -->
+  <div class="menu hidden" id="cardMenu" role="menu" aria-label="할일 카드 메뉴"></div>
+
+  <!-- 계정 메뉴: 이메일 확인, 배경 테마, 로그아웃 -->
+  <div class="menu hidden" id="userMenu" role="menu" aria-label="계정 메뉴">
+    <div class="menu-head">
+      <strong id="userMenuName"></strong>
+      <span id="userMenuEmail"></span>
+    </div>
+    <div class="menu-sep" role="separator"></div>
+    <div class="menu-group-label" id="themeLabel"><svg class="ic ic-sm"><use href="#i-palette"/></svg>배경 테마</div>
+    <button type="button" class="menu-item" role="menuitemradio" data-theme="gradient" aria-checked="false"><svg class="ic menu-check"><use href="#i-check"/></svg>그라데이션 (기본)</button>
+    <button type="button" class="menu-item" role="menuitemradio" data-theme="calm" aria-checked="false"><svg class="ic menu-check"><use href="#i-check"/></svg>차분한 (중립색)</button>
+    <div class="menu-sep" role="separator"></div>
+    <button type="button" class="menu-item" id="btnLogout" role="menuitem"><svg class="ic"><use href="#i-logout"/></svg>로그아웃</button>
   </div>
 
   <!-- 확인 창: 영구 삭제·휴지통 비우기에만 사용 (일반 삭제는 휴지통 + 되돌리기) -->

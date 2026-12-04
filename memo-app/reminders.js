@@ -1,9 +1,10 @@
 // 마감 알림 (앱이 열려 있는 동안)
 // - 마감 전날·당일·지연된 할일을 할일마다 하루 한 번 알린다
-// - 🔔 켜기 + 브라우저 허용 → 시스템 알림 (누르면 그 할일 열기)
+// - 알림 켜기 + 브라우저 허용 → 시스템 알림 (누르면 그 할일 열기)
 // - 꺼져 있거나 거부 → 앱을 열 때 화면 안 요약을 하루 한 번
 // ※ 앱을 닫아도 오는 푸시·메일은 서버 예약 작업이 필요해 별도 단계
 
+import { icon } from './icons.js';
 import * as store from './store.js';
 import { todayKey } from './date-utils.js';
 import { dueReminders, displayTitle } from './todo-model.js';
@@ -50,20 +51,21 @@ async function toggle() {
   }
   const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
   if (perm !== 'granted') {
-    showToast('브라우저에서 알림이 차단돼 있어요. 주소창의 🔒 아이콘에서 알림을 허용해 주세요', { type: 'error' });
+    showToast('브라우저에서 알림이 차단돼 있어요. 주소창 왼쪽 자물쇠 아이콘에서 알림을 허용해 주세요', { type: 'error' });
     renderButton();
     return;
   }
   localStorage.setItem(ON_KEY, '1');
   renderButton();
-  showToast('🔔 마감 전날·당일·지연 시 알려드릴게요 (앱이 열려 있을 때)');
+  showToast('마감 전날·당일·지연 시 알려드릴게요 (앱이 열려 있을 때)');
   check();
 }
 
 function renderButton() {
   const on = isOn() && supported() && Notification.permission === 'granted';
   // 모바일에서는 아이콘만 보이므로 aria-label로 상태를 알린다
-  btn.innerHTML = on ? '🔔<span class="btn-text"> 알림 켜짐</span>' : '🔕<span class="btn-text"> 알림</span>';
+  btn.innerHTML = on ? icon('bell') : icon('bell-off');
+  btn.title = on ? '마감 알림 켜짐 — 누르면 꺼요' : '마감 전날·당일·지연 알림 켜기';
   btn.setAttribute('aria-label', on ? '마감 알림 켜짐 (끄기)' : '마감 알림 켜기');
   btn.setAttribute('aria-pressed', String(on));
   btn.classList.toggle('active', on);
@@ -119,7 +121,7 @@ function summaryText(list) {
   if (c.overdue) parts.push(`지연 ${c.overdue}개`);
   if (c.today)   parts.push(`오늘 마감 ${c.today}개`);
   if (c.eve)     parts.push(`내일 마감 ${c.eve}개`);
-  return `⏰ ${parts.join(' · ')}`;
+  return `마감 알림 · ${parts.join(' · ')}`;
 }
 
 function notify(title, body, todoId) {

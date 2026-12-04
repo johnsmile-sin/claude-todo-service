@@ -1,15 +1,16 @@
 // 할일 앱 화면 — 화면 그리기와 사용자 입력 처리
 // 데이터 계산: todo-model.js / 날짜: date-utils.js / 상태·저장: store.js / 알림: toast.js
 
+import { icon } from './icons.js'; // 아이콘 정의를 문서에 먼저 넣는다
 import { api, clearToken } from './api.js';
 import { todayKey, toDateKey, formatDueLabel, formatDday, formatDateShort } from './date-utils.js';
 import {
   selectVisible, summarize, dueBadgeClass, displayTitle, firstLine, isDone,
-  statusOf, splitByDone, STATUS_LABELS, countOverdue,
+  statusOf, splitByDone, STATUS_LABELS, STATUSES, countOverdue, reopenStatusOf,
   FILTERS, FILTER_LABELS, FILTER_EMPTY, filterCounts, progressOf, trashDaysLeft,
   tagsOf, allProjects, allTags, NO_PROJECT,
   RECURRENCE_OPTIONS, recurrenceKey, recurrenceLabel,
-  TEAM_ONLY_FILTERS, initialOf,
+  TEAM_ONLY_FILTERS, NON_TAB_FILTERS, BOARD_HIDDEN_FILTERS, COUNTED_FILTERS, initialOf,
 } from './todo-model.js';
 import * as store from './store.js';
 import { showToast } from './toast.js';
@@ -51,7 +52,6 @@ const charCount     = document.getElementById('charCount');
 const lastModified  = document.getElementById('lastModified');
 const searchInput   = document.getElementById('searchInput');
 const deleteModal   = document.getElementById('deleteModal');
-const userBadge     = document.getElementById('userBadge');
 const btnImportant  = document.getElementById('btnImportant');
 const btnImportantMb = document.getElementById('btnImportantMobile');
 const statusGroup   = document.getElementById('statusGroup');
@@ -75,13 +75,13 @@ reminders.init({
   include: (t) => !teamView.isTeamSpace() || t.assigneeId === myUid(),
 });
 store.setSpawnHandler((next) => {
-  showToast(`🔁 다음 회차를 만들었어요 · ${formatDateShort(next.dueDate)}`);
+  showToast(`다음 회차를 만들었어요 · ${formatDateShort(next.dueDate)}`);
 });
 
 // ── 반복 (2차-3) ──
 const recurrenceSelect = document.getElementById('recurrenceSelect');
 recurrenceSelect.innerHTML = RECURRENCE_OPTIONS
-  .map(o => `<option value="${o.key}">${o.key ? '🔁 ' : ''}${o.label}</option>`).join('');
+  .map(o => `<option value="${o.key}">${o.key ? '반복: ' : ''}${o.label}</option>`).join('');
 recurrenceSelect.addEventListener('change', async () => {
   const id = currentId;
   if (!id) return;
@@ -96,7 +96,7 @@ recurrenceSelect.addEventListener('change', async () => {
     updateDueHint();
   }
   const ok = await store.mutate(id, patch);
-  if (ok && patch.recurrence) showToast(`🔁 ${opt.label} 반복 — 완료하면 다음 회차가 자동으로 생겨요`);
+  if (ok && patch.recurrence) showToast(`${opt.label} 반복 — 완료하면 다음 회차가 자동으로 생겨요`);
 });
 
 // ════════════════════════════════════════
@@ -159,14 +159,14 @@ async function onSpaceChange(team, { membersOnly = false } = {}) {
     return;
   }
   store.replaceFromServer(data);
-  showToast(team ? `👥 ${team.name} 공간` : '👤 내 할일');
+  showToast(team ? `${team.name} 팀 할일을 보고 있어요` : '내 할일을 보고 있어요');
 }
 
 function updateRecurrenceControl(todo) {
   recurrenceSelect.disabled = !todo;
   const key = todo ? recurrenceKey(todo.recurrence) : '';
   if (key === 'custom' && !recurrenceSelect.querySelector('option[value="custom"]')) {
-    recurrenceSelect.insertAdjacentHTML('beforeend', `<option value="custom">🔁 ${recurrenceLabel(todo.recurrence)}</option>`);
+    recurrenceSelect.insertAdjacentHTML('beforeend', `<option value="custom">반복: ${recurrenceLabel(todo.recurrence)}</option>`);
   }
   recurrenceSelect.value = key;
   recurrenceSelect.classList.toggle('active', !!key);
@@ -207,7 +207,13 @@ async function init() {
       email: profile.email || '',
     };
 
-    userBadge.textContent = `${currentUser.org} · ${currentUser.name}(${currentUser.email})`;
+    // 헤더에는 아바타+이름만. 소속·이메일은 계정 메뉴를 열었을 때만 보인다
+    const displayName = currentUser.name || currentUser.email.split('@')[0] || '나';
+    document.getElementById('userAvatar').textContent   = initialOf(displayName);
+    document.getElementById('userName').textContent     = displayName;
+    document.getElementById('userMenuName').textContent = displayName;
+    document.getElementById('userMenuEmail').textContent =
+      [currentUser.org, currentUser.email].filter(Boolean).join(' · ');
     loadingScreen.classList.add('hidden');
     mainApp.classList.remove('hidden');
 
@@ -251,6 +257,7 @@ function stopPolling() {
 //  이벤트 등록
 // ════════════════════════════════════════
 document.getElementById('btnLogout').addEventListener('click', async () => {
+  closeMenu();
   stopPolling();
   await flushSave();
   await api.auth.logout();
@@ -258,10 +265,26 @@ document.getElementById('btnLogout').addEventListener('click', async () => {
   window.location.href = 'index.html';
 });
 
+// ── 배경 테마 (그라데이션 / 차분한 중립색) ──
+// 첫 그리기 전에 app.html의 인라인 스크립트가 적용하고, 여기서는 메뉴 표시와 변경만
+const themeItems = [...document.querySelectorAll('#userMenu [data-theme]')];
+function currentTheme() { return document.documentElement.dataset.theme === 'calm' ? 'calm' : 'gradient'; }
+function renderThemeItems() {
+  themeItems.forEach(b => b.setAttribute('aria-checked', String(b.dataset.theme === currentTheme())));
+}
+themeItems.forEach(b => b.addEventListener('click', () => {
+  document.documentElement.dataset.theme = b.dataset.theme;
+  localStorage.setItem('theme', b.dataset.theme);
+  renderThemeItems();
+}));
+renderThemeItems();
+
 // ── 필터 탭 ──
+// 휴지통은 칩이 아니라 목록 아래 버튼으로 연다
 const filterTabs = document.getElementById('filterTabs');
 const filterBtns = {};
 for (const key of Object.keys(FILTERS)) {
+  if (NON_TAB_FILTERS.includes(key)) continue;
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'filter-tab' + (key === 'overdue' ? ' filter-overdue' : '');
@@ -273,6 +296,7 @@ for (const key of Object.keys(FILTERS)) {
 
 // ── 보기 방식: 목록 / 보드 ──
 let viewMode = localStorage.getItem('viewMode') === 'board' ? 'board' : 'list';
+if (viewMode === 'board' && BOARD_HIDDEN_FILTERS.includes(filterMode)) filterMode = 'all';
 const viewBtns = [...document.querySelectorAll('.view-btn')];
 viewBtns.forEach(btn => btn.addEventListener('click', () => setView(btn.dataset.view)));
 document.getElementById('btnCloseDrawer').addEventListener('click', goBackToList);
@@ -292,8 +316,8 @@ function setView(mode) {
   if (mode === viewMode) return;
   viewMode = mode;
   localStorage.setItem('viewMode', mode);
-  // 보드에는 휴지통 열이 없으므로 휴지통 탭이면 전체로
-  if (mode === 'board' && filterMode === 'trash') filterMode = 'all';
+  // 보드에는 휴지통이 없고, '완료'는 보드의 완료 열과 겹치므로 전체로
+  if (mode === 'board' && BOARD_HIDDEN_FILTERS.includes(filterMode)) filterMode = 'all';
   applyViewMode();
   renderList();
 }
@@ -322,8 +346,13 @@ function setFilter(mode) {
   filterMode = mode;
   localStorage.setItem('filterMode', mode);
   renderList();
-  filterBtns[mode].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (filterBtns[mode]) filterBtns[mode].scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
+
+// 목록 아래 휴지통 버튼: 누르면 휴지통, 다시 누르면 전체로
+const btnTrash   = document.getElementById('btnTrash');
+const trashLabel = document.getElementById('trashLabel');
+btnTrash.addEventListener('click', () => setFilter(filterMode === 'trash' ? 'all' : 'trash'));
 
 // ── 프로젝트·태그 범위 ──
 const scopeBar      = document.getElementById('scopeBar');
@@ -348,32 +377,41 @@ function renderScopeBar() {
   if (scope.tag && !tags.includes(scope.tag)) scope.tag = '';
 
   scopeBar.classList.toggle('hidden', projects.length === 0 && tags.length === 0 && !scope.tag);
-  projectFilter.classList.toggle('hidden', projects.length === 0);
+  document.getElementById('projectChip').classList.toggle('hidden', projects.length === 0);
   projectFilter.innerHTML =
-    `<option value="">📁 모든 프로젝트</option>` +
-    projects.map(p => `<option value="${escapeHtml(p)}">📁 ${escapeHtml(p)}</option>`).join('') +
-    `<option value="${NO_PROJECT}">📁 프로젝트 없음</option>`;
+    `<option value="">모든 프로젝트</option>` +
+    projects.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('') +
+    `<option value="${NO_PROJECT}">프로젝트 없음</option>`;
   projectFilter.value = scope.project;
-  projectFilter.classList.toggle('active', !!scope.project);
+  document.getElementById('projectChip').classList.toggle('active', !!scope.project);
 
   scopeTagBtn.classList.toggle('hidden', !scope.tag);
-  scopeTagBtn.textContent = scope.tag ? `#${scope.tag} ×` : '';
+  scopeTagBtn.innerHTML = scope.tag ? `#${escapeHtml(scope.tag)}${icon('x', 'ic-sm')}` : '';
 }
 
 // 탭 이름 + 개수 갱신 (renderList에서 호출)
+// 개수는 '오늘'·'지연'에만 붙인다 (지연은 빨간색)
 function renderFilterTabs(today) {
   const counts = filterCounts(store.getTodos(), today, scope, myUid());
   const team = teamView.isTeamSpace();
+  const board = viewMode === 'board';
   for (const [key, btn] of Object.entries(filterBtns)) {
-    // '내 담당'은 팀 공간에서만
-    btn.classList.toggle('hidden', TEAM_ONLY_FILTERS.includes(key) && !team);
+    // '내 담당'은 팀 공간에서만, 상태 관련 필터는 보드에서 숨김
+    btn.classList.toggle('hidden', (TEAM_ONLY_FILTERS.includes(key) && !team) || (board && BOARD_HIDDEN_FILTERS.includes(key)));
     const on = key === filterMode;
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-pressed', String(on));
     const n = counts[key];
-    btn.innerHTML = `${FILTER_LABELS[key]}${key !== 'all' && n > 0 ? ` <span class="filter-count">${n}</span>` : ''}`;
+    const showCount = COUNTED_FILTERS.includes(key) && n > 0;
+    btn.innerHTML = `${FILTER_LABELS[key]}${showCount ? `<span class="filter-count">${n}</span>` : ''}`;
     btn.classList.toggle('has-alert', key === 'overdue' && n > 0);
   }
+  // 휴지통 버튼 (목록 보기에서만)
+  const inTrash = filterMode === 'trash';
+  btnTrash.classList.toggle('hidden', board);
+  btnTrash.classList.toggle('active', inTrash);
+  btnTrash.setAttribute('aria-pressed', String(inTrash));
+  trashLabel.textContent = inTrash ? '휴지통 닫기' : `휴지통${counts.trash ? ` ${counts.trash}` : ''}`;
 }
 
 document.getElementById('btnNew').addEventListener('click', createTodo);
@@ -386,36 +424,99 @@ document.getElementById('btnConfirm').addEventListener('click', () => { const fn
 document.getElementById('btnCancel').addEventListener('click', closeModal);
 deleteModal.addEventListener('click', (e) => { if (e.target === deleteModal) closeModal(); });
 
-// ── '⋯' 메뉴 ──
+// ── 메뉴 (편집 '⋯', 카드 '⋯', 계정) — 한 번에 하나만 열린다 ──
 const moreMenu = document.getElementById('moreMenu');
+const cardMenu = document.getElementById('cardMenu');
+const userMenu = document.getElementById('userMenu');
 const moreBtns = [document.getElementById('btnMore'), document.getElementById('btnMoreMobile')];
-let menuOwner = null;
+let menuOwner = null;  // 메뉴를 연 버튼
+let openMenuEl = null; // 열려 있는 메뉴
 moreBtns.forEach(btn => btn.addEventListener('click', (e) => {
   e.stopPropagation();
-  if (menuOwner === btn) closeMenu(); else openMenu(btn);
+  if (menuOwner === btn) closeMenu(); else openMenu(btn, moreMenu);
 }));
+const btnUser = document.getElementById('btnUser');
+btnUser.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (menuOwner === btnUser) closeMenu(); else openMenu(btnUser, userMenu);
+});
 document.getElementById('menuTrash').addEventListener('click', () => { closeMenu(); onTrashClick(); });
-document.addEventListener('click', (e) => { if (menuOwner && !moreMenu.contains(e.target)) closeMenu(); });
-window.addEventListener('resize', () => closeMenu());
+document.addEventListener('click', (e) => { if (openMenuEl && !openMenuEl.contains(e.target)) closeMenu(); });
+// 화면 폭이 바뀔 때만 닫는다 (모바일은 주소창이 숨거나 키보드가 뜰 때도 resize가 와서, 높이 변화로는 닫지 않음)
+let lastWidth = window.innerWidth;
+window.addEventListener('resize', () => {
+  if (window.innerWidth === lastWidth) return;
+  lastWidth = window.innerWidth;
+  closeMenu();
+});
+// 메뉴 안 위·아래 화살표로 항목 이동
+[moreMenu, cardMenu, userMenu].forEach(menu => menu.addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  e.preventDefault();
+  const items = [...menu.querySelectorAll('.menu-item:not(:disabled)')];
+  const i = items.indexOf(document.activeElement);
+  const next = e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+  items[next].focus();
+}));
 
-function openMenu(btn) {
+function openMenu(btn, menu) {
+  closeMenu();
   menuOwner = btn;
+  openMenuEl = menu;
   btn.setAttribute('aria-expanded', 'true');
-  moreMenu.classList.remove('hidden');
-  // 버튼 아래 오른쪽 정렬
+  menu.classList.remove('hidden');
+  // 버튼 아래 오른쪽 정렬, 화면 아래로 넘치면 버튼 위로
   const r = btn.getBoundingClientRect();
-  moreMenu.style.top   = `${r.bottom + 6}px`;
-  moreMenu.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
-  moreMenu.querySelector('.menu-item').focus();
+  menu.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+  const h = menu.offsetHeight;
+  const below = r.bottom + 6 + h <= window.innerHeight - 8;
+  menu.style.top = `${below ? r.bottom + 6 : Math.max(8, r.top - 6 - h)}px`;
+  (menu.querySelector('.menu-item[aria-checked="true"]') || menu.querySelector('.menu-item')).focus();
 }
 
 function closeMenu({ restoreFocus = false } = {}) {
   if (!menuOwner) return;
   const owner = menuOwner;
+  const menu = openMenuEl;
   menuOwner = null;
+  openMenuEl = null;
   owner.setAttribute('aria-expanded', 'false');
-  moreMenu.classList.add('hidden');
-  if (restoreFocus) owner.focus();
+  menu.classList.add('hidden');
+  if (restoreFocus && owner.isConnected) owner.focus();
+}
+
+// 카드 '⋯' 메뉴: 끌어다 놓기 없이도 상태를 바꿀 수 있게 (터치·키보드)
+let cardMenuId = null;
+function openCardMenu(btn, id) {
+  const todo = store.getTodo(id);
+  if (!todo) return;
+  cardMenuId = id;
+  const cur = statusOf(todo);
+  cardMenu.innerHTML = `
+    <div class="menu-group-label" id="cardMenuStatus">${icon('move', 'ic-sm')}상태 변경</div>
+    <div role="group" aria-labelledby="cardMenuStatus">
+      ${STATUSES.map(s => `
+        <button type="button" class="menu-item" role="menuitemradio" aria-checked="${s === cur}" data-status="${s}">
+          ${icon('check', 'menu-check')}<span class="status-dot status-dot-${s}" aria-hidden="true"></span>${STATUS_LABELS[s]}
+        </button>`).join('')}
+    </div>
+    <div class="menu-sep" role="separator"></div>
+    <button type="button" class="menu-item" role="menuitem" data-act="important">${icon('star')}${todo.important ? '중요 표시 해제' : '중요 표시'}</button>
+    <button type="button" class="menu-item menu-danger" role="menuitem" data-act="trash">${icon('trash')}휴지통으로 이동</button>`;
+  cardMenu.querySelectorAll('[data-status]').forEach(b => b.addEventListener('click', () => {
+    closeMenu({ restoreFocus: true });
+    setStatus(id, b.dataset.status);
+  }));
+  cardMenu.querySelector('[data-act="important"]').addEventListener('click', () => {
+    closeMenu({ restoreFocus: true });
+    toggleImportant(id);
+  });
+  cardMenu.querySelector('[data-act="trash"]').addEventListener('click', () => {
+    closeMenu();
+    // 편집 중인 할일이면 입력 중이던 내용을 저장한 뒤 옮긴다
+    if (session && session.id === id) onTrashClick(); else moveToTrash(id);
+  });
+  openMenu(btn, cardMenu);
 }
 
 titleInput.addEventListener('input', onEditorChange);
@@ -681,18 +782,22 @@ function updateFooter(todo) {
   lastModified.textContent = footerDates(todo);
 }
 
-// 편집 화면 하단: '등록 12월 3일 (수) · 수정 1일 전' (올해가 아니면 연도 포함)
+// 편집 화면 하단: '등록 12월 3일 (수) · 수정 1일 전'
+// 날짜 형식은 한 가지('6월 4일 (목)', 올해가 아니면 '2025년 6월 4일 (목)')로 통일
 function footerDates(todo) {
   const parts = [];
-  const created = todo.createdAt ? new Date(todo.createdAt) : null;
-  if (created && !Number.isNaN(created.getTime())) {
-    const label = formatDateShort(toDateKey(created));
-    const year  = created.getFullYear() !== new Date().getFullYear() ? `${created.getFullYear()}년 ` : '';
-    parts.push(`등록 ${year}${label}`);
-  }
+  const created = formatDateLabel(todo.createdAt);
+  if (created) parts.push(`등록 ${created}`);
   const edited = formatRelative(todo.updatedAt);
   if (edited) parts.push(`수정 ${edited}`);
   return parts.join(' · ');
+}
+
+function formatDateLabel(iso) {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return '';
+  const year = d.getFullYear() !== new Date().getFullYear() ? `${d.getFullYear()}년 ` : '';
+  return `${year}${formatDateShort(toDateKey(d))}`;
 }
 
 // ════════════════════════════════════════
@@ -707,11 +812,12 @@ async function toggleImportant(id) {
   if (!ok && currentId === id) updateImportantButtons(!next);
 }
 
+// 별 아이콘은 그대로 두고, 켜지면 CSS가 별을 채운다
 function updateImportantButtons(isImportant) {
-  btnImportant.textContent   = isImportant ? '⭐ 중요' : '☆ 중요';
-  btnImportantMb.textContent = isImportant ? '⭐' : '☆';
-  btnImportant.classList.toggle('active', isImportant);
-  btnImportantMb.classList.toggle('active', isImportant);
+  for (const b of [btnImportant, btnImportantMb]) {
+    b.classList.toggle('active', isImportant);
+    b.setAttribute('aria-pressed', String(isImportant));
+  }
 }
 
 // ── 상태 단계 ──
@@ -735,12 +841,16 @@ async function setStatus(id, status) {
   if (ok && status === 'done') announceDone(id, prev);
 }
 
-// 목록 체크박스: 완료 ↔ 대기
-function toggleDone(id) {
+// 목록 체크박스: 완료 ↔ 완료 직전 상태
+// 규칙: 체크를 풀면 완료하기 직전 상태(진행·보류)로 돌아가고, 기억된 상태가 없으면 대기로
+// (편집 화면의 상태 버튼은 고른 상태로 바로 바뀐다)
+async function toggleDone(id) {
   const todo = store.getTodo(id);
   if (!todo) return;
   if (isDone(todo)) {
-    store.mutate(id, { status: 'todo' });
+    const back = reopenStatusOf(todo);
+    const ok = await store.mutate(id, { status: back }, { undoLabel: '완료 해제' });
+    if (ok && back !== 'todo') showToast(`'${STATUS_LABELS[back]}' 상태로 되돌렸어요`);
   } else {
     setStatus(id, 'done');
   }
@@ -832,6 +942,20 @@ function closeModal() {
 //  목록 그리기
 // ════════════════════════════════════════
 function renderList() {
+  drawList();
+  reattachCardMenu();
+}
+
+// 카드 메뉴가 열린 채로 목록이 다시 그려지면(5초 갱신 등) 새로 그려진 같은 카드의 버튼에 다시 연결한다
+function reattachCardMenu() {
+  if (openMenuEl !== cardMenu || menuOwner?.isConnected) return;
+  const btn = document.querySelector(`.todo-item[data-id="${CSS.escape(cardMenuId)}"] .card-more`);
+  if (!btn) { closeMenu(); return; }
+  menuOwner = btn;
+  btn.setAttribute('aria-expanded', 'true');
+}
+
+function drawList() {
   const query   = searchInput.value;
   const q       = query.trim().toLowerCase();
   const today   = todayKey();
@@ -847,7 +971,7 @@ function renderList() {
   if (overdue > 0)       parts.push(`지연 ${overdue}`);
   if (sum.doing > 0)     parts.push(`진행 ${sum.doing}`);
   if (sum.hold > 0)      parts.push(`보류 ${sum.hold}`);
-  if (sum.important > 0) parts.push(`⭐ ${sum.important}`);
+  if (sum.important > 0) parts.push(`중요 ${sum.important}`);
   todoCount.textContent = parts.join(' · ');
   todoList.innerHTML = '';
 
@@ -907,7 +1031,7 @@ function renderList() {
   }
 
   if (active.length === 0) {
-    todoList.appendChild(emptyItem(q ? '진행 중인 검색 결과가 없습니다' : '남은 할일이 없어요 🎉'));
+    todoList.appendChild(emptyItem(q ? '진행 중인 검색 결과가 없습니다' : '남은 할일이 없어요'));
   }
   active.forEach(todo => todoList.appendChild(todoItem(todo, { q, today })));
 
@@ -918,7 +1042,7 @@ function renderList() {
     header.className = 'done-section';
     header.innerHTML = `
       <button type="button" class="done-toggle" aria-expanded="${!collapsed}">
-        <span class="done-caret">${collapsed ? '▸' : '▾'}</span> 완료됨 ${done.length}개
+        ${icon('chevron', 'done-caret' + (collapsed ? ' collapsed' : ''))}완료됨 ${done.length}개
       </button>`;
     header.querySelector('button').addEventListener('click', () => {
       doneCollapsed = !doneCollapsed;
@@ -1043,8 +1167,9 @@ function todoItem(todo, { q, today }) {
   li.dataset.id = todo.id;
 
   const title    = displayTitle(todo);
+  // 카드 2번째 줄(메타): 담당 · 상태 · D-day · 하위 할일 2/5 · 반복 · 프로젝트 · #태그 — 있는 것만
   // 대기(기본)·완료(체크박스로 표시)는 배지 생략, 진행·보류만 표시
-  const projectTag = todo.project ? `<span class="card-project">📁 ${escapeHtml(todo.project)}</span>` : '';
+  const projectTag = todo.project ? `<span class="card-project">${icon('folder', 'ic-sm')}${escapeHtml(todo.project)}</span>` : '';
   // 팀 공간: 담당자 표시 (개인 공간에서는 담당자 개념이 없음)
   const assigneeTag = teamView.isTeamSpace() && todo.assigneeId
     ? `<span class="card-assignee${todo.assigneeId === myUid() ? ' me' : ''}" title="담당 ${escapeHtml(todo.assigneeName || '')}">
@@ -1052,7 +1177,7 @@ function todoItem(todo, { q, today }) {
        </span>`
     : '';
   const repeatTag = todo.recurrence && !done
-    ? `<span class="card-repeat" title="${recurrenceLabel(todo.recurrence)} 반복">🔁 ${recurrenceLabel(todo.recurrence)}</span>`
+    ? `<span class="card-repeat" title="${recurrenceLabel(todo.recurrence)} 반복">${icon('repeat', 'ic-sm')}${recurrenceLabel(todo.recurrence)}</span>`
     : '';
   // 태그를 누르면 그 태그로 묶어 보기
   const tagChips = tagsOf(todo)
@@ -1065,33 +1190,44 @@ function todoItem(todo, { q, today }) {
     ? `<span class="due-badge ${dueBadgeClass(todo, today)}" title="마감 ${formatDateShort(todo.dueDate)}">${formatDueLabel(todo.dueDate, today, { done })}</span>`
     : '';
   // 작성자 표시는 개인용 앱에서 의미가 없어 숨김 (authorName/authorId 데이터는 3차 담당자 기능을 위해 유지)
-  const starTag = todo.important ? `<span class="todo-item-star">⭐</span>` : '';
+  const starTag = todo.important ? `<span class="todo-item-star" title="중요">${icon('star')}<span class="sr-only">중요</span></span>` : '';
+  // 하위 할일 진행률: 메타 줄 안에 '작은 막대 + 2/5'
   const prog = progressOf(todo);
   const progress = prog.total
-    ? `<div class="card-progress" title="하위 할일 ${prog.done}/${prog.total} 완료">
-         <div class="progress" role="progressbar" aria-label="하위 할일 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${prog.pct}">
-           <div class="progress-bar" style="width:${prog.pct}%"></div>
-         </div>
+    ? `<span class="card-progress" title="하위 할일 ${prog.done}/${prog.total} 완료">
+         <span class="progress" role="progressbar" aria-label="하위 할일 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${prog.pct}">
+           <span class="progress-bar" style="width:${prog.pct}%"></span>
+         </span>
          <span class="progress-text">${prog.done}/${prog.total}</span>
-       </div>`
+       </span>`
     : '';
+  const meta = `${assigneeTag}${statusBadge}${dueBadge}${progress}${repeatTag}${projectTag}${tagChips}`;
 
   li.innerHTML = `
     <div class="todo-check-wrap">
       <input type="checkbox" class="todo-checkbox" ${done ? 'checked' : ''} aria-label="완료 표시">
     </div>
     <div class="todo-item-content">
-      <div class="todo-item-title">${q ? highlight(title, q) : escapeHtml(title)}</div>
-      <div class="todo-item-meta">${assigneeTag}${statusBadge}${dueBadge}${repeatTag}${projectTag}${tagChips}</div>
-      ${progress}
+      <div class="todo-item-head">
+        <div class="todo-item-title">${q ? highlight(title, q) : escapeHtml(title)}</div>
+        ${starTag}
+      </div>
+      ${meta.trim() ? `<div class="todo-item-meta">${meta}</div>` : ''}
     </div>
-    ${starTag}
+    <button type="button" class="card-more" aria-label="'${escapeHtml(title)}' 메뉴 (상태 변경)" aria-haspopup="menu" aria-expanded="false" aria-controls="cardMenu">${icon('more')}</button>
   `;
 
   li.querySelector('.todo-checkbox').addEventListener('change', (e) => {
     e.stopPropagation();
     toggleDone(todo.id);
   });
+  const moreBtn = li.querySelector('.card-more');
+  moreBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (menuOwner === moreBtn) closeMenu(); else openCardMenu(moreBtn, todo.id);
+  });
+  // 끌어다 놓기가 ⋯ 버튼에서 시작되지 않도록
+  moreBtn.addEventListener('mousedown', (e) => e.stopPropagation());
   li.querySelectorAll('.card-tag').forEach(btn => btn.addEventListener('click', (e) => {
     e.stopPropagation();
     const tag = btn.dataset.tag;
@@ -1103,6 +1239,7 @@ function todoItem(todo, { q, today }) {
   });
   return li;
 }
+
 
 // ── 헬퍼 함수 ──
 function formatRelative(iso) {
@@ -1116,7 +1253,7 @@ function formatRelative(iso) {
   if (mins  < 60) return `${mins}분 전`;
   if (hours < 24) return `${hours}시간 전`;
   if (days  <  7) return `${days}일 전`;
-  return date.toLocaleDateString('ko-KR');
+  return formatDateLabel(iso);
 }
 
 function escapeHtml(str) {

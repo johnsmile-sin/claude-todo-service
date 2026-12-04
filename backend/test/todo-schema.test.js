@@ -93,6 +93,15 @@ test('검증: 완료 해제 → done=false, 완료 시각 삭제(null)', () => {
   assert.equal(out.completedAt, null);
 });
 
+test('검증: 완료 직전 상태(진행·보류)를 reopenStatus로 기억, 완료 해제 시 삭제', () => {
+  assert.equal(validateUpdate({ status: 'done' }, { status: 'doing' }, NOW).reopenStatus, 'doing');
+  assert.equal(validateUpdate({ status: 'done' }, { status: 'hold' }, NOW).reopenStatus, 'hold');
+  assert.equal(validateUpdate({ status: 'done' }, { status: 'todo' }, NOW).reopenStatus, null);
+  // 이미 완료였으면 기억한 값을 건드리지 않음
+  assert.ok(!('reopenStatus' in validateUpdate({ status: 'done' }, { status: 'done', reopenStatus: 'doing' }, NOW)));
+  assert.equal(validateUpdate({ status: 'doing' }, { status: 'done', reopenStatus: 'doing' }, NOW).reopenStatus, null);
+});
+
 test('검증: 예전 화면이 done만 보내도 status 동기화', () => {
   assert.equal(validateUpdate({ done: true }, {}, NOW).status, 'done');
   assert.equal(validateUpdate({ done: false }, { status: 'done' }, NOW).status, 'todo');

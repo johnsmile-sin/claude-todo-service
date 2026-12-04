@@ -84,11 +84,17 @@ export async function whenIdle() {
 }
 
 // 상태를 바꾸면 done/completedAt도 화면에서 바로 맞춘다 (서버 응답으로 최종 확정)
-function applyDerived(todo, patch) {
+// prevStatus: 바꾸기 전 상태 — 완료로 바꿀 때 직전 상태(진행·보류)를 기억해 두면 체크를 풀 때 그 상태로 돌아간다
+function applyDerived(todo, patch, prevStatus) {
   if ('status' in patch) {
     todo.done = patch.status === 'done';
-    if (patch.status === 'done') todo.completedAt = todo.completedAt || new Date().toISOString();
-    else todo.completedAt = null;
+    if (patch.status === 'done') {
+      todo.completedAt = todo.completedAt || new Date().toISOString();
+      if (prevStatus !== 'done') todo.reopenStatus = ['doing', 'hold'].includes(prevStatus) ? prevStatus : null;
+    } else {
+      todo.completedAt = null;
+      todo.reopenStatus = null;
+    }
   }
 }
 
@@ -99,12 +105,13 @@ export async function mutate(id, patch, { undoLabel } = {}) {
   if (!todo) return false;
 
   // 되돌리기용 이전 값 (파생 필드 포함)
-  const keys = [...Object.keys(patch), ...('status' in patch ? ['done', 'completedAt'] : [])];
+  const keys = [...Object.keys(patch), ...('status' in patch ? ['done', 'completedAt', 'reopenStatus'] : [])];
   const prev = {};
   for (const k of keys) prev[k] = todo[k];
+  const prevStatus = todo.status || (todo.done ? 'done' : 'todo');
 
   Object.assign(todo, patch);
-  applyDerived(todo, patch);
+  applyDerived(todo, patch, prevStatus);
   emit();
 
   let res;

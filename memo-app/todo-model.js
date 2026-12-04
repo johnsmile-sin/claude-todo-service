@@ -24,6 +24,11 @@ export function displayTitle(todo) {
 }
 
 export const isDone    = (t) => statusOf(t) === 'done';
+
+// 완료를 풀 때 돌아갈 상태: 완료 직전 상태(진행·보류)를 서버가 reopenStatus로 기억한다. 없으면 대기
+export function reopenStatusOf(todo) {
+  return ['doing', 'hold'].includes(todo && todo.reopenStatus) ? todo.reopenStatus : 'todo';
+}
 export const isTrashed = (t) => !!t.deletedAt;
 
 // 필터 목록 — 새 필터(태그 등)는 여기에 추가한다
@@ -43,8 +48,15 @@ export const FILTERS = {
 // 팀 공간에서만 보이는 필터
 export const TEAM_ONLY_FILTERS = ['mine'];
 
+// 필터 칩으로 보이지 않는 필터: 휴지통은 필터가 아니라 별도 공간 (목록 아래 버튼으로 연다)
+export const NON_TAB_FILTERS = ['trash'];
+// 보드 보기에서 숨기는 필터: 상태는 보드의 열이 이미 보여 주므로 '완료' 필터는 겹친다
+export const BOARD_HIDDEN_FILTERS = ['done', 'trash'];
+// 칩에 개수를 붙이는 필터 (나머지는 개수 없이 — 숫자가 많으면 오히려 안 읽힌다)
+export const COUNTED_FILTERS = ['today', 'overdue'];
+
 export const FILTER_LABELS = {
-  all: '전체', mine: '🙋 내 담당', important: '⭐ 중요', today: '오늘', week: '이번 주', overdue: '지연', done: '완료', trash: '🗑 휴지통',
+  all: '전체', mine: '내 담당', important: '중요', today: '오늘', week: '이번 주', overdue: '지연', done: '완료', trash: '휴지통',
 };
 
 // ── 휴지통 ──
@@ -65,7 +77,7 @@ export const FILTER_EMPTY = {
   important: '중요 표시한 할일이 없어요',
   today:     '오늘 마감인 할일이 없어요',
   week:      '이번 주 마감인 할일이 없어요',
-  overdue:   '지연된 할일이 없어요 👍',
+  overdue:   '지연된 할일이 없어요',
   done:      '완료한 할일이 없어요',
   trash:     '휴지통이 비어 있어요',
 };

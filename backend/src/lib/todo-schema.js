@@ -5,6 +5,8 @@ const SCHEMA_VERSION = 2;
 
 // 상태 단계: 대기 / 진행 / 보류 / 완료
 const STATUSES = ['todo', 'doing', 'hold', 'done'];
+// 완료를 풀 때 돌아갈 수 있는 상태 (대기는 기본값이라 따로 기억하지 않는다)
+const REOPEN_STATUSES = ['doing', 'hold'];
 
 const TRASH_RETENTION_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -218,8 +220,11 @@ function validateUpdate(body, current = {}, now = new Date()) {
     out.done   = status === 'done';
     if (status === 'done') {
       out.completedAt = current.status === 'done' && current.completedAt ? current.completedAt : now.toISOString();
+      // 완료 직전 상태(진행·보류)를 기억 → 체크를 풀면 그 상태로 돌아간다 (대기였으면 기억할 필요 없음)
+      if (current.status !== 'done') out.reopenStatus = REOPEN_STATUSES.includes(current.status) ? current.status : null;
     } else {
-      out.completedAt = null; // RTDB에서 null은 필드 삭제
+      out.completedAt  = null; // RTDB에서 null은 필드 삭제
+      out.reopenStatus = null;
     }
   }
 
