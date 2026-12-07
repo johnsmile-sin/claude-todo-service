@@ -39,3 +39,11 @@
 - 끝나면 테스트 실행 → 실행·확인 방법 안내 → 문서의 해당 작업에 완료 표시.
 - 루트 `.gitignore`에는 `node_modules`가 없다(backend에만 있음). `playground/` 등 새 폴더에서 npm을 쓰면 루트 `.gitignore`에 `node_modules/`와 `.env`를 추가한다.
 - push(배포)는 사용자가 요청할 때만 한다. 로컬 확인 시 `api.js`의 `BASE_URL`을 바꿨다면 커밋 전에 원래대로 돌린다.
+- 서버 기능을 바꾸면 `backend/index.js`의 `/api/health` `api` 번호를 올린다 (배포 확인용, 현재 9).
+- 화면을 바꾸면 휴대폰 폭(390·360px)과 두 배경 테마에서 넘치거나 겹치는 곳이 없는지 확인한다.
+
+## 현재 상태 (2026-12-07)
+- `docs/chat/04-tasks.md`의 S0~C10 완료·배포. 그 뒤 추가: 앱 이름 변경, 채팅 읽음 표시, 목록 폭·휴대폰 키보드 대응, 목록·보드 필터 메뉴 통일 (README의 "작업 기록 (2026-12-07)")
+- 남은 일: 실제 계정·실제 휴대폰 확인 (`docs/chat/06-acceptance.md`). 실제 Firebase에서 채팅 저장·조회를 아직 실행해 보지 않았다 — 문제가 나면 `chat-store-firebase.js`부터 본다
+- 다음 후보: 채팅 이미지 → 할일 댓글·멘션 → 할일 목록 실시간 갱신. 사용자가 고르기 전에는 만들지 않는다
+- 다른 컴퓨터에서 시작: `git pull` (또는 clone) → `cd backend && npm install` → `node --test backend/test/`, `node --test tests/`
