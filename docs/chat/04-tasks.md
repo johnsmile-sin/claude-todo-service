@@ -72,7 +72,7 @@
 
 **확인**: 자기 자신 DM은 CANNOT_DM_SELF, 없는 이메일은 USER_NOT_FOUND. 같은 두 사람은 누가 시작해도 같은 방 ID.
 
-### [ ] C6. chat-client (재사용 SDK)
+### [x] C6. chat-client (재사용 SDK)
 > memo-app/chat-client.js를 만들어줘. DOM을 쓰지 않고 connect, listRooms, openRoom, loadHistory, sendMessage, markRead, openDm, startTyping/stopTyping과 on/off 이벤트를 제공해줘. auth는 함수로 넘겨 재연결마다 새 토큰을 쓰고, AUTH_INVALID면 토큰 갱신 후 재연결, ack 5초 타임아웃, 재연결 후 열린 방 room:sync(hasMore면 방을 다시 열기), 연결 상태(connected/disconnected/reconnecting/waking) 이벤트를 넣어줘. 순수 계산은 chat-model.js로 분리하고 테스트해줘. 다른 앱에서 쓰는 예시를 docs/chat/chat-client.md에 적어줘.
 
 **확인**: tests/ 통과. 예시 문서가 10줄 안팎으로 이해된다.

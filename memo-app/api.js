@@ -1,4 +1,5 @@
-const BASE_URL = 'https://claude-todo-service.onrender.com';
+// 채팅(chat-client)도 같은 주소로 연결한다
+export const BASE_URL = 'https://claude-todo-service.onrender.com';
 
 // ── 로그인 토큰 ──
 // idToken: 요청마다 보내는 출입증 (1시간이면 만료)
