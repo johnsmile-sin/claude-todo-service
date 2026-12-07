@@ -26,9 +26,11 @@ body {
   align-items: center;
   justify-content: center;
   padding: 20px;
+  overflow-y: auto; /* 키보드가 올라와 화면이 낮아지면 카드가 잘리지 않고 스크롤 */
 }
 
 .auth-card {
+  margin: auto;     /* 공간이 있으면 가운데, 모자라면 위에서부터 (가운데 정렬로 위가 잘리는 것 방지) */
   background: rgba(255,255,255,0.97);
   border-radius: 28px;
   padding: 40px 36px;
@@ -333,7 +335,7 @@ body {
 
 /* ───── Sidebar ───── */
 .sidebar {
-  width: 300px;
+  width: clamp(320px, 27vw, 440px); /* 넓은 화면일수록 목록도 넓게 (1280px → 346px, 1744px → 440px) */
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -1596,7 +1598,7 @@ mark.highlight { background: #ffe066; border-radius: 3px; color: #333; padding: 
 ═══════════════════════════════════════ */
 @media (max-width: 1024px) {
   .logo { font-size: 36px; }
-  .sidebar { width: 240px; }
+  .sidebar { width: clamp(260px, 32vw, 320px); }
   .user-badge { max-width: 200px; }
 }
 
@@ -1606,8 +1608,26 @@ mark.highlight { background: #ffe066; border-radius: 3px; color: #333; padding: 
 @media (max-width: 767px) {
   .hidden-mobile { display: none !important; }
 
-  body { overflow: auto; }
-  .app { height: 100dvh; overflow: hidden; }
+  /* 키보드 대응 (viewport.js): 앱을 "지금 보이는 영역"에 고정한다.
+     --vvh·--vvt가 없으면(지원 안 하는 브라우저) 100dvh로 */
+  body { overflow: hidden; }
+  .app {
+    position: fixed; left: 0; right: 0;
+    top: var(--vvt, 0px);
+    height: var(--vvh, 100dvh);
+    overflow: hidden;
+  }
+  .auth-screen, .modal-overlay {
+    inset: auto 0;
+    top: var(--vvt, 0px);
+    height: var(--vvh, 100dvh);
+  }
+  .modal-overlay { overflow-y: auto; padding: 16px 0; }
+  .modal-overlay > * { margin: auto; } /* 낮은 화면에서 창 위쪽이 잘리지 않게 */
+  .report-box { max-height: none; }   /* 바깥(.modal-overlay)이 스크롤 */
+  /* 키보드가 올라와 있으면 하단 + 버튼을 숨기고, 알림은 보이는 영역 위쪽에 */
+  html.keyboard-open .fab-new { display: none; }
+  html.keyboard-open .toast-container { bottom: auto; top: calc(var(--vvt, 0px) + 12px); }
 
   .header-list { padding: 16px 16px 12px; gap: 8px; }
   .logo { font-size: 30px; letter-spacing: -1px; }
@@ -1960,6 +1980,8 @@ html[data-theme="calm"] .view-toggle, html[data-theme="calm"] .chip-select { bac
 .card-progress .progress-bar { display: block; }
 .card-progress .progress-text { font-size: 11px; }
 .card-project, .card-repeat { display: inline-flex; align-items: center; gap: 3px; }
+/* 긴 프로젝트 이름은 글자 중간에서 잘리지 않고 "…"로 (flex 안의 글자는 별도 요소여야 말줄임이 된다) */
+.card-project-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ───── 편집 화면 속성: 넓으면 2열 ───── */
 .props {
@@ -2185,7 +2207,8 @@ html[data-theme="calm"] .view-toggle, html[data-theme="calm"] .chip-select { bac
 
 /* 모바일: 전체 화면 */
 @media (max-width: 767px) {
-  .chat-drawer { width: 100vw; padding: 0; }
+  /* 키보드가 올라오면 보이는 영역에 맞춰 입력창이 키보드 위에 오도록 (viewport.js) */
+  .chat-drawer { width: 100vw; padding: 0; bottom: auto; top: var(--vvt, 0px); height: var(--vvh, 100dvh); }
   .chat-panel { border-radius: 0; box-shadow: none; }
   .chat-head { padding-top: calc(12px + env(safe-area-inset-top)); }
   .chat-compose { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }

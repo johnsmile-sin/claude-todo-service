@@ -1,3 +1,4 @@
+import './viewport.js'; // 휴대폰 키보드가 올라오면 보이는 영역에 화면을 맞춤
 import { api, setToken, clearToken } from './api.js';
 
 // 이미 로그인된 경우 앱으로 바로 이동

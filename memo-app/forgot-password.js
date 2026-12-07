@@ -1,3 +1,4 @@
+import './viewport.js'; // 휴대폰 키보드가 올라오면 보이는 영역에 화면을 맞춤
 import { api } from './api.js';
 
 document.getElementById('btnFindPw').addEventListener('click', handleFindPw);

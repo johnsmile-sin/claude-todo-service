@@ -1,3 +1,4 @@
+import './viewport.js'; // 휴대폰 키보드가 올라오면 보이는 영역에 화면을 맞춤
 // 할일 앱 화면 — 화면 그리기와 사용자 입력 처리
 // 데이터 계산: todo-model.js / 날짜: date-utils.js / 상태·저장: store.js / 알림: toast.js
 
@@ -1173,7 +1174,7 @@ function todoItem(todo, { q, today }) {
   const title    = displayTitle(todo);
   // 카드 2번째 줄(메타): 담당 · 상태 · D-day · 하위 할일 2/5 · 반복 · 프로젝트 · #태그 — 있는 것만
   // 대기(기본)·완료(체크박스로 표시)는 배지 생략, 진행·보류만 표시
-  const projectTag = todo.project ? `<span class="card-project">${icon('folder', 'ic-sm')}${escapeHtml(todo.project)}</span>` : '';
+  const projectTag = todo.project ? `<span class="card-project" title="${escapeHtml(todo.project)}">${icon('folder', 'ic-sm')}<span class="card-project-name">${escapeHtml(todo.project)}</span></span>` : '';
   // 팀 공간: 담당자 표시 (개인 공간에서는 담당자 개념이 없음)
   const assigneeTag = teamView.isTeamSpace() && todo.assigneeId
     ? `<span class="card-assignee${todo.assigneeId === myUid() ? ' me' : ''}" title="담당 ${escapeHtml(todo.assigneeName || '')}">
