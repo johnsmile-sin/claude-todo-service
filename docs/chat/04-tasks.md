@@ -47,7 +47,7 @@
 
 **확인**: 보고서를 읽고 이상한 점이 있으면 문서를 먼저 고친다.
 
-### [ ] C1. 프로토콜 상수
+### [x] C1. 프로토콜 상수
 > docs/chat/03-event-protocol.md대로 backend/src/chat/chat-protocol.js와 memo-app/chat-protocol.js를 만들어줘(이벤트명, 에러 코드, 한국어 에러 문구, LIMITS, 방 ID 생성·해석 함수, payload 검증 함수). backend는 CommonJS(require), memo-app은 ES 모듈(import)이라 파일 글자는 달라도 되지만, 두 파일이 내보내는 값(이벤트명, 에러 코드, 문구, LIMITS)이 같은지 확인하는 테스트를 추가해줘. 프론트 테스트 파일은 기존처럼 tests/*.test.mjs로 만들어줘.
 
 **확인**: `node --test backend/test/` 와 `node --test tests/` 모두 통과 (기존 테스트 포함).
