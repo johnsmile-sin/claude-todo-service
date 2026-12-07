@@ -52,7 +52,7 @@
 
 **확인**: `node --test backend/test/` 와 `node --test tests/` 모두 통과 (기존 테스트 포함).
 
-### [ ] C2. 저장소
+### [x] C2. 저장소
 > chat-store 인터페이스와 메모리 구현, Firebase 구현을 만들어줘. Firebase 구현은 기존 adminDb 대신 admin.database()를 직접 써서 트랜잭션을 사용해줘. 방 정보, seq 트랜잭션 증가, 메시지 저장(10자리 키), 30개 페이지 조회, afterSeq 이후 조회, clientMsgId 중복 색인(트랜잭션으로 "pending" 자리를 먼저 잡는 방식, 03 문서 6.1), lastReadSeq 저장을 포함해줘. 메모리 구현으로 테스트를 작성하고, 트랜잭션이 왜 필요한지 설명해줘.
 
 **확인**: 같은 clientMsgId 두 번 저장 시 메시지 1개, 같은 clientMsgId를 **동시에** 보내도 메시지 1개, 동시에 두 메시지를 저장해도 seq가 겹치지 않는 테스트가 통과한다.
