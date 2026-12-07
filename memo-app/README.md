@@ -388,7 +388,7 @@ git commit -m "변경 내용"
 git push origin main
 ```
 
-배포 확인: Vercel은 바뀐 파일 내용, Render는 `/api/health`의 `api` 번호(현재 8 = 채팅)로 확인합니다.
+배포 확인: Vercel은 바뀐 파일 내용, Render는 `/api/health`의 `api` 번호(현재 9 = 채팅 읽음 표시)로 확인합니다.
 채팅 연결은 앱 헤더의 말풍선 아이콘을 눌러 방 목록이 뜨는지로 확인합니다. Render 로그에 `[chat] Socket.IO 채팅 시작`이 있어야 합니다.
 
 ---
