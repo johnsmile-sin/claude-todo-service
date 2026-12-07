@@ -35,7 +35,7 @@
 
 ## 채팅 MVP
 
-### [ ] C0-1. 로그인 유지 (토큰 자동 갱신) — 채팅의 전제 조건
+### [x] C0-1. 로그인 유지 (토큰 자동 갱신) — 채팅의 전제 조건
 > 점검 결과: 로그인 API가 idToken만 저장하고 refreshToken은 버린다. 그래서 로그인 1시간 뒤 첫 요청이 401 → 로그인 화면으로 튕긴다. 채팅은 재연결 때마다 유효한 토큰이 필요하므로 먼저 고친다.
 
 > 로그인·회원가입 응답에 refreshToken을 추가하고 localStorage에 저장해줘. backend에 POST /api/auth/refresh를 만들어 Firebase securetoken API로 새 idToken을 받게 하고, api.js는 401을 받으면 한 번만 갱신 후 재시도, 갱신도 실패하면 지금처럼 로그인 화면으로 보내줘. 로그아웃 시 refreshToken도 지워줘. 동시에 여러 요청이 401을 받아도 갱신은 한 번만 하게 해줘. 테스트도 추가해줘.

@@ -1,6 +1,7 @@
 const express = require('express');
 const router  = express.Router();
 const { auth, dbRequest } = require('../firebase-admin');
+const { refreshIdToken } = require('../lib/token-refresh');
 
 const FIREBASE_API_KEY  = process.env.FIREBASE_API_KEY;
 const FIREBASE_AUTH_URL = 'https://identitytoolkit.googleapis.com/v1/accounts';
@@ -24,7 +25,8 @@ router.post('/login', async (req, res) => {
     if (!response.ok)
       return res.status(401).json({ code: data.error?.message, message: mapAuthError(data.error?.message) });
 
-    res.json({ idToken: data.idToken, uid: data.localId, email: data.email });
+    // refreshToken: idToken(1시간)이 만료되면 /api/auth/refresh로 새로 받는 데 쓴다
+    res.json({ idToken: data.idToken, refreshToken: data.refreshToken, uid: data.localId, email: data.email });
   } catch {
     res.status(500).json({ message: '로그인 처리 중 오류가 발생했습니다' });
   }
@@ -57,11 +59,21 @@ router.post('/signup', async (req, res) => {
       createdAt: new Date().toISOString(),
     }, idToken);
 
-    res.json({ idToken, uid: userRecord.uid });
+    res.json({ idToken, refreshToken: loginData.refreshToken, uid: userRecord.uid });
   } catch (err) {
     const code = err.errorInfo?.code || err.code;
     res.status(400).json({ code, message: mapAuthError(code) });
   }
+});
+
+// POST /api/auth/refresh { refreshToken } — 만료된 idToken 대신 새 idToken 받기 (로그인 유지)
+router.post('/refresh', async (req, res) => {
+  const result = await refreshIdToken(req.body?.refreshToken, { apiKey: FIREBASE_API_KEY });
+  if (!result.ok) {
+    if (result.status === 502) console.error('[auth/refresh] Firebase 연결 실패');
+    return res.status(result.status).json({ code: result.code, message: '로그인이 만료되었어요. 다시 로그인해주세요' });
+  }
+  res.json({ idToken: result.idToken, refreshToken: result.refreshToken, uid: result.uid });
 });
 
 // POST /api/auth/logout

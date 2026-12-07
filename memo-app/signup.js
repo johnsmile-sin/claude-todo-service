@@ -37,7 +37,7 @@ async function handleSignup() {
 
     if (data?.idToken) {
       clearToken();
-      setToken(data.idToken);
+      setToken(data.idToken, data.refreshToken);
       localStorage.setItem('uid', data.uid);
       window.location.href = 'app.html';
     } else {
