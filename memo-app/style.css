@@ -2012,3 +2012,179 @@ html[data-theme="calm"] .view-toggle, html[data-theme="calm"] .chip-select { bac
 @media (max-width: 767px) {
   .view-btn .ic { display: none; } /* 좁은 화면: 검색창 옆 공간이 모자라 글자만 */
 }
+
+/* ═══════════════════════════════════════
+   채팅 (chat-view.js) — 헤더 아이콘 + 서랍
+   서랍 안쪽은 편집 화면처럼 흰 카드라 배경 테마와 관계없이 대비 4.5:1 이상
+   z-index: 보드 편집 서랍 60 < 채팅 70 < 모달 200 < 메뉴 250 < 토스트 300
+═══════════════════════════════════════ */
+.chat-btn { position: relative; }
+.chat-badge {
+  position: absolute; top: -4px; right: -4px;
+  min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 9px;
+  background: #b3261e; color: #fff;            /* 흰 글자 대비 약 6.5:1 */
+  font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.chat-drawer {
+  position: fixed; top: 0; right: 0; bottom: 0;
+  width: min(420px, 100vw);
+  z-index: 70;
+  padding: 14px;
+  transform: translateX(105%);
+  visibility: hidden;
+  /* 닫을 때: 밀려 나간 뒤에 숨김 / 열 때: 바로 보이게 (그래야 열자마자 입력창에 포커스를 줄 수 있다) */
+  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s linear 0.28s;
+}
+.chat-drawer.open { transform: none; visibility: visible; transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s; }
+.chat-panel {
+  height: 100%;
+  display: flex; flex-direction: column;
+  background: #fff; color: #1f1f2e;
+  border-radius: 20px;
+  box-shadow: -8px 0 40px rgba(0,0,0,0.3);
+  overflow: hidden;
+}
+
+.chat-head {
+  display: flex; align-items: center; gap: 8px;
+  padding: 14px 14px 12px 18px;
+  border-bottom: 1px solid #ececf3;
+}
+.chat-head-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.chat-title { font-size: 17px; font-weight: 800; color: #1f1f2e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-sub { font-size: 12px; color: #5f5f6e; display: inline-flex; align-items: center; gap: 6px; }
+.chat-sub:empty { display: none; }
+.chat-dot { width: 8px; height: 8px; border-radius: 50%; background: #9a9aa8; display: inline-block; }
+.chat-dot.on { background: #15803d; }
+.chat-icon-btn {
+  width: 34px; height: 34px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; border-radius: 50%;
+  background: #f4f4f6; color: #333; cursor: pointer;
+}
+.chat-icon-btn:hover { background: #e8e8ee; }
+.chat-icon-btn:focus-visible, .chat-room-item:focus-visible, .chat-send:focus-visible,
+.chat-dm-btn:focus-visible, .chat-older:focus-visible, .chat-retry:focus-visible, .chat-messages:focus-visible {
+  outline: 2px solid #6d28d9; outline-offset: 2px;
+}
+
+.chat-status {
+  padding: 8px 18px;
+  font-size: 13px; font-weight: 600;
+  background: #fff4e5; color: #7a3e00;          /* 대비 약 8:1 */
+  border-bottom: 1px solid #f5dfc2;
+}
+.chat-status[data-state="disconnected"] { background: #fdecea; color: #8c1d18; border-color: #f6cfcb; }
+
+/* 방 목록 */
+.chat-list-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.chat-dm-form { display: flex; gap: 8px; padding: 12px 14px; border-bottom: 1px solid #ececf3; }
+.chat-dm-input {
+  flex: 1; min-width: 0;
+  padding: 9px 14px;
+  border: 1.5px solid #dcdce5; border-radius: 20px;
+  font: inherit; font-size: 13px; color: #1f1f2e; background: #fafafa;
+  outline: none;
+}
+.chat-dm-input:focus { border-color: #6d28d9; background: #fff; }
+.chat-dm-input::placeholder { color: #6b6b78; }
+.chat-dm-btn {
+  padding: 0 16px; border: none; border-radius: 20px;
+  background: #5b21b6; color: #fff;             /* 대비 약 9:1 */
+  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.chat-dm-btn:hover { background: #4c1d95; }
+.chat-rooms { list-style: none; flex: 1; overflow-y: auto; padding: 6px 8px 12px; }
+.chat-room-item {
+  width: 100%;
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px; border: none; border-radius: 14px;
+  background: none; text-align: left; cursor: pointer;
+  font: inherit; color: inherit;
+}
+.chat-room-item:hover { background: #f4f4f7; }
+.chat-avatar {
+  width: 40px; height: 40px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  background: #ede9fe; color: #5b21b6;
+  font-weight: 800; font-size: 15px;
+}
+.chat-avatar.team { background: #5b21b6; color: #fff; }
+.chat-room-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.chat-room-top, .chat-room-bottom { display: flex; align-items: center; gap: 8px; }
+.chat-room-name { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-room-time { font-size: 11px; color: #5f5f6e; flex: none; }
+.chat-room-preview { flex: 1; min-width: 0; font-size: 13px; color: #5f5f6e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-unread {
+  flex: none; min-width: 20px; height: 20px; padding: 0 6px;
+  border-radius: 10px; background: #b3261e; color: #fff;
+  font-size: 11px; font-weight: 700; line-height: 20px; text-align: center;
+}
+.chat-empty { padding: 28px 18px; text-align: center; font-size: 13px; color: #5f5f6e; line-height: 1.6; }
+
+/* 대화 화면 */
+.chat-room-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.chat-older {
+  margin: 8px auto 0; padding: 6px 14px;
+  border: 1px solid #dcdce5; border-radius: 16px;
+  background: #fff; color: #5b21b6;
+  font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.chat-messages {
+  flex: 1; min-height: 0; overflow-y: auto;
+  padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 6px;
+  background: #f7f7fa;
+}
+.chat-date { display: flex; justify-content: center; margin: 10px 0 4px; }
+.chat-date span { padding: 3px 12px; border-radius: 12px; background: #ececf3; color: #4b4b58; font-size: 11px; font-weight: 600; }
+.chat-msg { display: flex; flex-direction: column; align-items: flex-start; max-width: 82%; }
+.chat-msg.mine { align-self: flex-end; align-items: flex-end; }
+.chat-sender { font-size: 12px; font-weight: 700; color: #4b4b58; margin: 4px 0 3px 4px; }
+.chat-bubble {
+  padding: 9px 13px;
+  border-radius: 16px 16px 16px 4px;
+  background: #fff; color: #1f1f2e;
+  border: 1px solid #e4e4ec;
+  font-size: 14px; line-height: 1.5;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.chat-msg.mine .chat-bubble { background: #5b21b6; color: #fff; border-color: #5b21b6; border-radius: 16px 16px 4px 16px; }
+.chat-msg.pending .chat-bubble { opacity: 0.75; }
+.chat-meta { display: flex; align-items: center; gap: 8px; margin: 3px 4px 0; font-size: 11px; color: #5f5f6e; }
+.chat-failed { color: #b3261e; font-weight: 700; }
+.chat-retry { border: none; background: none; padding: 0; color: #5b21b6; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.chat-typing { min-height: 22px; padding: 2px 18px; font-size: 12px; color: #5f5f6e; background: #f7f7fa; }
+.chat-compose { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid #ececf3; }
+.chat-input {
+  flex: 1; min-width: 0; resize: none;
+  max-height: 120px;
+  padding: 10px 14px;
+  border: 1.5px solid #dcdce5; border-radius: 20px;
+  font: inherit; font-size: 14px; line-height: 1.4; color: #1f1f2e; background: #fafafa;
+  outline: none;
+}
+.chat-input:focus { border-color: #6d28d9; background: #fff; }
+.chat-input::placeholder { color: #6b6b78; }
+.chat-send {
+  width: 42px; height: 42px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; border-radius: 50%;
+  background: #5b21b6; color: #fff; cursor: pointer;
+}
+.chat-send:hover { background: #4c1d95; }
+.chat-send:disabled { background: #b9b4c9; cursor: not-allowed; }
+
+/* 모바일: 전체 화면 */
+@media (max-width: 767px) {
+  .chat-drawer { width: 100vw; padding: 0; }
+  .chat-panel { border-radius: 0; box-shadow: none; }
+  .chat-head { padding-top: calc(12px + env(safe-area-inset-top)); }
+  .chat-compose { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .chat-msg { max-width: 88%; }
+}
+@media (prefers-reduced-motion: reduce) { .chat-drawer { transition: none; } }

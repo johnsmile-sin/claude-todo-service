@@ -19,6 +19,7 @@ import * as classify from './classify-editor.js';
 import * as report from './report-view.js';
 import * as reminders from './reminders.js';
 import * as teamView from './team-view.js';
+import { initChat } from './chat-view.js'; // 채팅 (docs/chat)
 
 // ── 화면 상태 ──
 let currentId   = null;
@@ -221,6 +222,9 @@ async function init() {
     store.replaceFromServer(todoData);
     startPolling();
     reminders.start();
+    // 채팅: 실패해도 할일 기능은 그대로 쓸 수 있게 분리
+    try { initChat({ uid: currentUser.uid, name: displayName }); }
+    catch (err) { console.error('채팅 시작 실패:', err); }
   } catch (err) {
     console.error('초기화 실패:', err);
     loadingScreen.innerHTML = '<p style="color:#fff;padding:20px;">서버 연결 실패. 잠시 후 다시 시도해주세요.</p>';
