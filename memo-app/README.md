@@ -1,13 +1,13 @@
 # MY TODO — 할일 관리 앱
 
 체크만 하는 할일 앱에서 **진행을 관리하는 앱**으로 확장한 웹 서비스입니다.
-상태 단계, D-day, 하위 할일, 칸반 보드, 반복 할일, 주간 리포트, 팀 공유까지 지원합니다.
+상태 단계, D-day, 하위 할일, 칸반 보드, 반복 할일, 주간 리포트, 팀 공유, **팀 채팅·1:1 대화**까지 지원합니다.
 
 - 프론트엔드: https://memo-app-nu-eight.vercel.app (Vercel)
 - 백엔드: https://claude-todo-service.onrender.com (Render)
 - 데이터: Firebase Authentication + Realtime Database
 
-> 최종 갱신: 2026-12-04 — 0단계(공통 기반)~3차(팀 공간) + 2026-12-04 UI/UX 리뷰 반영(리포트 집계 수정, 아이콘·테마·카드 메뉴)
+> 최종 갱신: 2026-12-07 — 채팅(팀 채팅방·DM, Socket.IO) + 로그인 유지(토큰 자동 갱신). 계획·명세는 [docs/chat/](../docs/chat/)
 
 ---
 
@@ -15,17 +15,18 @@
 
 1. [주요 기능](#주요-기능)
 2. [시스템 구조](#시스템-구조)
-3. [API 엔드포인트](#api-엔드포인트)
-4. [데이터 구조](#데이터-구조)
-5. [파일 구조](#파일-구조)
-6. [설정 (Firebase · Render)](#설정)
-7. [테스트](#테스트)
-8. [배포](#배포)
-9. [로컬 실행](#로컬-실행)
-10. [문제 해결](#문제-해결)
-11. [로드맵 진행 현황](#로드맵-진행-현황)
-12. [작업 기록 (2026-12-03)](#작업-기록-2026-12-03)
-13. [작업 기록 (2026-12-04)](#작업-기록-2026-12-04)
+3. [채팅 이벤트 흐름](#채팅-이벤트-흐름)
+4. [API 엔드포인트](#api-엔드포인트)
+5. [데이터 구조](#데이터-구조)
+6. [파일 구조](#파일-구조)
+7. [설정 (Firebase · Render)](#설정)
+8. [테스트](#테스트)
+9. [배포](#배포)
+10. [로컬 실행](#로컬-실행)
+11. [문제 해결](#문제-해결)
+12. [로드맵 진행 현황](#로드맵-진행-현황)
+13. [작업 기록 (2026-12-03)](#작업-기록-2026-12-03)
+14. [작업 기록 (2026-12-04)](#작업-기록-2026-12-04)
 
 ---
 
@@ -36,6 +37,7 @@
 |------|------|
 | 회원가입 | 소속·이름·아이디(이메일)·비밀번호 |
 | 로그인 | 이메일 + 비밀번호. 틀리면 "아이디 또는 비밀번호가 틀렸습니다" 안내 |
+| 로그인 유지 | 출입증(idToken)이 1시간 뒤 만료되면 refreshToken으로 자동 갱신 후 같은 요청을 한 번 더 보냄. 동시에 여러 요청이 만료돼도 갱신은 한 번. 갱신도 실패하면 로그인 화면 |
 | 비밀번호 찾기 | 가입 이메일로 재설정 링크 발송 |
 
 ### 할일 작성
@@ -98,6 +100,20 @@
 | 담당자 | 팀 할일마다 담당자 지정, 카드에 표시, '내 담당' 필터 |
 | 공개 범위 | 개인 할일은 팀원에게 보이지 않음. 팀 공간의 알림은 나에게 배정된 할일만 |
 
+### 채팅
+| 기능 | 설명 |
+|------|------|
+| 열기 | 헤더의 말풍선 아이콘 (안 읽은 수 배지). 데스크탑은 오른쪽 서랍, 모바일은 전체 화면. Esc: 대화 → 목록 → 닫기 |
+| 팀 채팅방 | 팀마다 1개, 팀원이면 자동으로 목록에 보임. 팀에서 나가거나 내보내지면 바로 읽기·쓰기·알림 모두 끊김 |
+| 1:1 대화(DM) | 가입자의 **이메일을 정확히 입력**해 시작 (가입자 목록은 보여 주지 않음). 같은 두 사람은 항상 같은 방 |
+| 방 목록 | 마지막 메시지 순, 미리보기, 안 읽은 수 (서버에 저장 → 다른 기기에서도 같음). 새 팀원은 예전 메시지를 안 읽음으로 세지 않음 |
+| 메시지 | 텍스트 1000자, 줄바꿈(Shift+Enter), Enter 전송. 날짜 구분선 `12월 7일 (월)`. 최근 30개, 위로 스크롤하면 30개씩 더 |
+| 전송 상태 | 보내는 중 → 전송됨, 실패하면 "다시 보내기" (같은 메시지는 서버에 한 번만 저장) |
+| 실시간 | 입력 중 표시, 접속 상태(DM: 접속 중/오프라인, 팀: N명 접속 중), 연결 상태(연결 끊김 / 다시 연결 중 / 서버 깨우는 중) |
+| 재연결 | 와이파이가 끊겼다 돌아오면 자동 재연결 후 놓친 메시지를 채움 |
+| 보안 | 메시지는 글자 그대로만 표시(HTML 해석 안 함), 보낸 사람은 서버가 로그인 정보로 채움, 도배 제한 10초에 10개 |
+| 제외 | 상대 읽음 표시·이미지(다음 1), 할일 댓글·멘션(다음 2), 메시지 수정·삭제, 앱을 닫아도 오는 푸시 알림 |
+
 ### 공통
 - 화면 먼저 반영 → 서버 저장 → 실패 시 원래대로 되돌리고 알림 표시
 - 5초마다 목록 갱신. 저장·편집 중인 할일은 덮어쓰지 않음 (열린 카드 메뉴도 유지)
@@ -111,16 +127,18 @@
 
 ```
 브라우저 (Vercel, memo-app/)
-   │  fetch + Authorization: Bearer <idToken>
+   │  ① fetch + Authorization: Bearer <idToken>      (할일·팀)
+   │  ② WebSocket (Socket.IO) + 연결 때 idToken      (채팅, 연결 유지)
    ▼
-백엔드 서버 (Render, backend/)
+백엔드 서버 (Render, backend/) — Express와 Socket.IO가 같은 포트
    │  ├─ 개인 할일: 사용자 idToken으로 Realtime Database REST 호출 → Firebase 보안 규칙 적용
-   │  └─ 팀 공간·회원가입: 서비스 계정(firebase-admin) 사용 → 서버가 팀원 여부를 직접 확인
+   │  ├─ 팀 공간·회원가입: 서비스 계정(firebase-admin) 사용 → 서버가 팀원 여부를 직접 확인
+   │  └─ 채팅: 서비스 계정 사용, 요청마다 방 멤버 확인. 접속 상태·입력 중은 서버 메모리에만
    ▼
 Firebase (Authentication + Realtime Database)
 ```
 
-프론트엔드는 Firebase를 직접 호출하지 않습니다. 모든 요청은 [api.js](api.js)를 통해 Render 백엔드로 갑니다.
+프론트엔드는 Firebase를 직접 호출하지 않습니다. 할일 요청은 [api.js](api.js), 채팅은 [chat-client.js](chat-client.js)를 통해 Render 백엔드로 갑니다.
 
 ### 백엔드의 역할
 
@@ -131,7 +149,48 @@ Firebase (Authentication + Realtime Database)
 | 할일 CRUD (개인·팀 공용) | 입력 검증, 상태↔완료 동기화, 휴지통 30일 정리, 반복 다음 회차 생성, 예전 형식 데이터 자동 이전 | `backend/src/lib/todo-router.js` |
 | 데이터 규칙 | 스키마 v2, 검증, 이전, 반복 계산 (순수 함수) | `backend/src/lib/todo-schema.js` |
 | 팀 공간 | 팀·팀원·팀 할일, 요청마다 팀원 확인 | `backend/src/routes/teams.js`, `lib/team-schema.js` |
-| CORS | `FRONTEND_URL`과 `localhost:5500`만 허용 | `backend/index.js` |
+| 토큰 갱신 | refreshToken → 새 idToken (Firebase securetoken API) | `backend/src/lib/token-refresh.js` |
+| 채팅 | 소켓 인증, 방 권한, 메시지 번호·저장·중복 방지, DM, 접속 상태, 입력 중 | `backend/src/chat/` |
+| CORS | `FRONTEND_URL`과 `localhost:5500`만 허용 (채팅도 같은 목록) | `backend/index.js` |
+
+---
+
+## 채팅 이벤트 흐름
+
+이벤트 이름·에러 코드·제한값은 [chat-protocol.js](chat-protocol.js)(서버 사본 `backend/src/chat/chat-protocol.js`)의 상수만 씁니다. 전체 명세: [03-event-protocol.md](../docs/chat/03-event-protocol.md)
+
+```mermaid
+sequenceDiagram
+    participant A as 민지 (브라우저)
+    participant S as 백엔드 (Socket.IO)
+    participant DB as Realtime Database
+    participant B as 준호 (브라우저)
+
+    A->>S: 연결 (auth: idToken)
+    S->>S: 토큰 확인 → 소켓을 user:민지 에 넣음
+    S-->>A: session:ready { 내 정보, 방 목록 }
+    A->>S: room:open { roomId }
+    S->>DB: 팀원인지 확인 + 최근 30개
+    S-->>A: ack { room, members, messages }
+    A->>S: message:send { roomId, clientMsgId, content }
+    S->>DB: clientMsgId 자리 잡기(트랜잭션)
+    S->>DB: lastSeq +1 (트랜잭션) → 메시지 저장
+    S-->>A: ack { message (seq 포함) }
+    S-->>B: message:new / room:updated (지금 팀원 명단의 각 사람에게)
+    Note over A,S: 연결이 끊겼다 돌아오면
+    A->>S: 재연결 (새 토큰) → session:ready
+    A->>S: room:sync { afterSeq: 화면의 마지막 번호 }
+    S-->>A: ack { 놓친 메시지, hasMore }
+```
+
+| 원리 | 이 앱에서 |
+|------|------|
+| 방 | 팀 방 `team:{teamId}`, DM `dm:{작은uid}:{큰uid}`. 알림은 방 단위 소켓룸이 아니라 지금 멤버 명단의 `user:{uid}`로 보냄 → 팀에서 빠지면 바로 끊김 |
+| ack | 모든 요청은 서버 확인 응답 `{ ok, data }` / `{ ok:false, error }`. 5초 안에 없으면 실패 표시 |
+| 순서 | 방마다 `seq`를 트랜잭션으로 +1. 화면은 seq 순 |
+| 중복 방지 | 클라이언트가 만든 `clientMsgId`. 같은 ID로 다시 보내면 기존 메시지를 돌려줌 |
+| 재연결 | 연결 때마다 최신 토큰, 거부되면 갱신 후 다시 연결, 놓친 메시지는 `room:sync` |
+| 접속 상태 | 마지막 연결이 끊기고 5초 뒤 오프라인 (새로고침 깜빡임 방지) |
 
 ---
 
@@ -141,7 +200,9 @@ Firebase (Authentication + Realtime Database)
 |------|------|------|------|
 | GET | `/api/health` | 배포 확인 (`api` 버전) | - |
 | GET | `/api/health?deep=1` | 서비스 계정 키·DB 주소 점검 (통과 여부만, 1분 캐시) | - |
-| POST | `/api/auth/login` · `signup` · `logout` · `forgot-password` | 인증 | - |
+| POST | `/api/auth/login` · `signup` · `logout` · `forgot-password` | 인증 (로그인·가입은 `refreshToken`도 반환) | - |
+| POST | `/api/auth/refresh` | `{ refreshToken }` → 새 `idToken`·`refreshToken` (로그인 유지) | - |
+| WS | `/socket.io/` | 채팅 (Socket.IO). 이벤트는 [채팅 이벤트 흐름](#채팅-이벤트-흐름) | 연결 시 idToken |
 | GET | `/api/users/me` | 내 프로필 | 필요 |
 | GET · POST | `/api/todos` | 내 할일 목록 · 생성 | 필요 |
 | PATCH · DELETE | `/api/todos/:id` | 수정(휴지통 이동은 `deletedAt`) · 영구 삭제 | 필요 |
@@ -167,8 +228,16 @@ Firebase (Authentication + Realtime Database)
 ├── teams/{teamId}/                  name, ownerId, createdAt,
 │   └── members/{uid}/               name, email, role(owner|member), joinedAt
 ├── userTeams/{uid}/{teamId}: true   내가 속한 팀 색인
-└── teamTodos/{teamId}/{todoId}/     팀 할일 (아래 필드 + assigneeId, assigneeName)
+├── teamTodos/{teamId}/{todoId}/     팀 할일 (아래 필드 + assigneeId, assigneeName)
+│
+│   ── 채팅 (서버만 접근) ──
+├── chatRooms/{roomId}/              type, teamId?, memberIds{uid:true}(DM), lastSeq, lastMessage, createdAt
+├── chatMessages/{roomId}/{seq 10자리}/  clientMsgId, senderId, senderName, content, createdAt
+├── chatClientIds/{roomId}/{clientMsgId}: 'pending' | seq   재전송 중복 방지
+└── userChats/{uid}/{roomId}/        lastReadSeq(읽은 위치), joinedAt(DM)
 ```
+
+팀을 삭제하면 그 팀의 채팅방·메시지·읽은 위치도 함께 지웁니다. 접속 상태·입력 중은 저장하지 않습니다(서버 메모리).
 
 ### 할일 필드 (스키마 v2)
 
@@ -205,7 +274,16 @@ claude-todo-service/
 │   │   ├── lib/
 │   │   │   ├── todo-schema.js     스키마·검증·이전·반복 계산
 │   │   │   ├── todo-router.js     개인·팀 공용 할일 CRUD 라우터
-│   │   │   └── team-schema.js     팀 규칙·담당자 검증
+│   │   │   ├── team-schema.js     팀 규칙·담당자 검증
+│   │   │   └── token-refresh.js   refreshToken → 새 idToken
+│   │   ├── chat/                  채팅 (Socket.IO)
+│   │   │   ├── index.js           startChat: 부품 조립 (index.js에서 한 줄)
+│   │   │   ├── chat-protocol.js   이벤트·에러 코드·제한값·방 ID·검증 (memo-app 사본과 같은 값)
+│   │   │   ├── chat-socket.js     소켓 인증·이벤트 → 서비스 → ack
+│   │   │   ├── chat-service.js    방 권한·메시지·DM·접속 상태·입력 중 (순수 로직)
+│   │   │   ├── chat-store.js      저장소 인터페이스
+│   │   │   ├── chat-store-memory.js   테스트용
+│   │   │   └── chat-store-firebase.js 운영용 (트랜잭션)
 │   │   └── routes/                auth · users · todos · teams
 │   └── test/                      백엔드 테스트 (node:test)
 ├── memo-app/                      프론트엔드 (Vercel, Root Directory: memo-app)
@@ -223,9 +301,15 @@ claude-todo-service/
 │   ├── report-model.js · report-view.js   주간 리포트 계산·화면
 │   ├── reminders.js               마감 알림
 │   ├── toast.js                   하단 알림
+│   ├── chat-protocol.js           채팅 상수 (서버 사본과 같은 값, 테스트로 확인)
+│   ├── chat-client.js             채팅 연결·재연결·ack (DOM 없음, 재사용: docs/chat/chat-client.md)
+│   ├── chat-model.js              채팅 계산(방 정렬·안 읽은 수·메시지 병합·날짜 구분선) — 순수 함수
+│   ├── chat-view.js               채팅 서랍 화면
 │   ├── style.css                  스타일
 │   └── firebase-config.js         (사용 안 함)
-└── tests/                         프론트엔드 테스트 (node:test)
+├── tests/                         프론트엔드 테스트 (node:test)
+├── docs/chat/                     채팅 계획·범위·프로토콜·작업 순서·회고
+└── playground/chat-phase0/        채팅 원리 실습 (ws 에코·브로드캐스트, 배포 안 함)
 ```
 
 ---
@@ -246,7 +330,7 @@ claude-todo-service/
 }
 ```
 
-`teams`, `userTeams`, `teamTodos`는 규칙에 넣지 않습니다(= 클라이언트 접근 차단). 서버만 서비스 계정으로 접근합니다.
+`teams`, `userTeams`, `teamTodos`와 채팅 경로(`chatRooms`, `chatMessages`, `chatClientIds`, `userChats`)는 규칙에 넣지 않습니다(= 클라이언트 접근 차단). 서버만 서비스 계정으로 접근합니다. 채팅을 위해 규칙을 바꿀 필요는 없습니다.
 
 ### Render 환경변수
 
@@ -276,9 +360,11 @@ Render → `claude-todo-service` → **Environment** (편집은 **✎ Edit**)
 Node.js 18 이상, 별도 설치 없이 실행합니다.
 
 ```bash
-node --test backend/test/   # 백엔드: 스키마·검증·이전·반복·팀 규칙·완료 직전 상태 (33개)
-node --test tests/          # 프론트엔드: 날짜·필터·정렬·하위 할일·태그·휴지통·리포트(집계 기준·미래 날짜)·store (47개)
+node --test backend/test/   # 백엔드: 스키마·검증·팀 규칙·토큰 갱신·채팅(프로토콜·저장소·서비스·소켓·통합) (88개)
+node --test tests/          # 프론트엔드: 날짜·필터·리포트·store·토큰 갱신·채팅(모델·클라이언트·화면) (85개)
 ```
+
+채팅 통합 테스트(`backend/test/chat-e2e.test.js`)는 실제 Socket.IO 서버와 `memo-app/chat-client.js`를 메모리 저장소로 실행해 완료 기준(실시간 대화·DM·다른 기기·재연결·팀 탈퇴)을 확인합니다. 배포 후 직접 확인할 순서는 [06-acceptance.md](../docs/chat/06-acceptance.md).
 
 날짜 테스트는 한국 시간(`TZ=Asia/Seoul`)과 UTC 모두에서 통과해야 합니다.
 
@@ -299,7 +385,8 @@ git commit -m "변경 내용"
 git push origin main
 ```
 
-배포 확인: Vercel은 바뀐 파일 내용, Render는 `/api/health`의 `api` 번호(현재 6)로 확인합니다.
+배포 확인: Vercel은 바뀐 파일 내용, Render는 `/api/health`의 `api` 번호(현재 8 = 채팅)로 확인합니다.
+채팅 연결은 앱 헤더의 말풍선 아이콘을 눌러 방 목록이 뜨는지로 확인합니다. Render 로그에 `[chat] Socket.IO 채팅 시작`이 있어야 합니다.
 
 ---
 
@@ -341,6 +428,12 @@ npm run dev            # http://localhost:3000
 | 모든 요청 실패 (CORS) | `FRONTEND_URL`이 실제 Vercel 주소와 같은지 |
 | 저장·삭제 실패 알림(빨간 토스트) | 네트워크 또는 서버 검증 오류 — 메시지 확인 |
 | 예전 화면이 보임 | Ctrl+F5 (브라우저 캐시) |
+| 채팅이 "서버 깨우는 중"에서 오래 멈춤 | Render 무료 요금제가 잠에서 깨는 중 (최대 1분). 계속되면 Render 로그 확인 |
+| 채팅 아이콘이 없음 | 브라우저 콘솔의 `채팅 시작 실패` 오류 확인. 할일 기능은 그대로 동작 |
+| 채팅이 계속 "연결 끊김" | Render 로그에 `[chat] 채팅을 시작하지 못했습니다` → `FIREBASE_DATABASE_URL`·서비스 계정 키 확인 (`/api/health?deep=1`) |
+| 채팅방이 안 보이거나 "참여하고 있지 않아요" | 팀에서 나갔거나 팀이 삭제됨. 새 팀은 채팅 서랍을 다시 열면 목록에 나타남 |
+| 이메일로 대화 시작 시 "가입하지 않은 이메일" | 상대가 아직 가입하지 않았거나 이메일 오타 (대소문자·공백은 자동 정리) |
+| 1시간 뒤 로그인 화면으로 감 | 이 기능 배포 전에 로그인한 경우 refreshToken이 없음 → 한 번만 다시 로그인 |
 
 ---
 
@@ -355,6 +448,8 @@ npm run dev            # http://localhost:3000
 | 3차 | 팀 공간·담당자 지정 | ✅ 완료 |
 | 3차 | AI 하위 할일 추출 | ❌ 구현 후 비용 문제로 삭제 |
 | 보류 | 앱을 닫아도 오는 푸시·메일 알림 (외부 서비스·예약 실행 필요) | ⏸ 보류 |
+| 채팅 MVP | 로그인 유지, 팀 채팅방·DM, 안 읽은 수, 입력 중, 접속 상태, 재연결 복구 ([docs/chat](../docs/chat/)) | ✅ 완료 (배포 후 실사용 확인 필요) |
+| 채팅 다음 | 상대 읽음 표시·이미지 → 할일 댓글·멘션 → 할일 목록 실시간 알림 | 📋 대기 |
 | UI/UX 리뷰 | 리포트 집계 수정, 카드 메타·⋯ 메뉴, 필터 정리, 헤더·계정 메뉴, 아이콘 통일, 배경 테마 선택 | ✅ 완료 |
 | 백로그 | 구글 캘린더·슬랙 연동, 시간 기록, 캘린더 보기, 댓글·멘션·변경 이력, 자연어 입력, 다크 모드(테마 선택에 추가 예정) | 📋 대기 |
 
