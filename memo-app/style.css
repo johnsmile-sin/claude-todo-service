@@ -1921,10 +1921,12 @@ html[data-theme="calm"] .view-toggle, html[data-theme="calm"] .chip-select { bac
   border-radius: 14px;
   backdrop-filter: blur(10px);
 }
+/* 목록·보드 모두 같은 모양: 버튼은 글자 폭만큼 (전환할 때 메뉴가 늘었다 줄었다 하지 않게) */
+.filter-tabs { align-self: flex-start; max-width: 100%; }
 .filter-tab {
-  flex: 1 0 auto;
+  flex: 0 0 auto;
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-  padding: 6px 7px;
+  padding: 6px 12px;
   background: transparent;
   border: none;
   border-radius: 10px;
@@ -1932,8 +1934,6 @@ html[data-theme="calm"] .view-toggle, html[data-theme="calm"] .chip-select { bac
 }
 .filter-tab:hover { background: var(--chrome-bg-hover); }
 .filter-count { margin-left: 0; min-width: 16px; padding: 0 4px; line-height: 16px; font-size: 10.5px; }
-.app.board-mode .filter-tabs { align-self: flex-start; }
-.app.board-mode .filter-tab { flex: 0 0 auto; padding: 6px 12px; }
 
 /* 휴지통: 필터가 아니라 목록 아래 별도 버튼 */
 .sidebar-trash {

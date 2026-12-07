@@ -302,6 +302,7 @@ for (const key of Object.keys(FILTERS)) {
 // ── 보기 방식: 목록 / 보드 ──
 let viewMode = localStorage.getItem('viewMode') === 'board' ? 'board' : 'list';
 if (viewMode === 'board' && BOARD_HIDDEN_FILTERS.includes(filterMode)) filterMode = 'all';
+if (filterMode === 'done') filterMode = 'all'; // 예전에 '완료' 칩을 골라 둔 경우 (이제 칩이 없음)
 const viewBtns = [...document.querySelectorAll('.view-btn')];
 viewBtns.forEach(btn => btn.addEventListener('click', () => setView(btn.dataset.view)));
 document.getElementById('btnCloseDrawer').addEventListener('click', goBackToList);

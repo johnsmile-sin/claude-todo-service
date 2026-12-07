@@ -49,7 +49,8 @@ export const FILTERS = {
 export const TEAM_ONLY_FILTERS = ['mine'];
 
 // 필터 칩으로 보이지 않는 필터: 휴지통은 필터가 아니라 별도 공간 (목록 아래 버튼으로 연다)
-export const NON_TAB_FILTERS = ['trash'];
+// '완료'도 칩에서 뺀다: 목록은 아래 '완료됨' 칸, 보드는 '완료' 열이 이미 보여 준다 (목록·보드 메뉴를 똑같이)
+export const NON_TAB_FILTERS = ['trash', 'done'];
 // 보드 보기에서 숨기는 필터: 상태는 보드의 열이 이미 보여 주므로 '완료' 필터는 겹친다
 export const BOARD_HIDDEN_FILTERS = ['done', 'trash'];
 // 칩에 개수를 붙이는 필터 (나머지는 개수 없이 — 숫자가 많으면 오히려 안 읽힌다)
