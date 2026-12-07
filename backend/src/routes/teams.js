@@ -115,7 +115,7 @@ router.post('/:teamId/members', loadTeam, ownerOnly, async (req, res) => {
       user = await auth.getUserByEmail(email);
     } catch (err) {
       if (err.code === 'auth/user-not-found') {
-        return res.status(404).json({ message: '가입하지 않은 이메일이에요. 먼저 MY TODO에 가입하도록 안내해 주세요' });
+        return res.status(404).json({ message: '가입하지 않은 이메일이에요. 먼저 송아지 To do 앱에 가입하도록 안내해 주세요' });
       }
       throw err;
     }

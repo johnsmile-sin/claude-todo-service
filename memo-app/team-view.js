@@ -210,7 +210,7 @@ function teamDetail(team) {
       ${owner ? `
         <form id="teamInviteForm" class="team-form">
           <label class="sr-only" for="inviteEmail">추가할 팀원 이메일</label>
-          <input id="inviteEmail" type="email" placeholder="팀원 이메일 (MY TODO 가입자)" autocomplete="off" required>
+          <input id="inviteEmail" type="email" placeholder="팀원 이메일 (송아지 To do 앱 가입자)" autocomplete="off" required>
           <button type="submit" class="btn-primary">팀원 추가</button>
         </form>
         <div class="team-danger">

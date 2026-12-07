@@ -1,4 +1,4 @@
-# CLAUDE.md — MY TODO + 채팅
+# CLAUDE.md — 송아지 To do 앱 + 채팅
 
 > 기존 앱 설명은 `memo-app/README.md`를 따른다. 이 파일은 채팅 기능 추가 작업의 규칙이다.
 
