@@ -57,17 +57,17 @@
 
 **확인**: 같은 clientMsgId 두 번 저장 시 메시지 1개, 같은 clientMsgId를 **동시에** 보내도 메시지 1개, 동시에 두 메시지를 저장해도 seq가 겹치지 않는 테스트가 통과한다.
 
-### [ ] C3. 서버 연결 · 인증
+### [x] C3. 서버 연결 · 인증
 > backend에 Socket.IO를 붙여줘. index.js의 app.listen이 돌려주는 서버에 붙이고, CORS는 기존 allowedOrigins 배열을 그대로 써줘. 토큰 검증은 firebase-admin.js의 auth.verifyIdToken을 재사용. 핸드셰이크에서 idToken 검증, 소켓은 user:{uid} 소켓룸에만 입장(채팅방 단위 소켓룸은 쓰지 않음, 03 문서 3장), session:ready 전송. /api/health의 api 번호를 올려줘. 그리고 localhost:5500 화면에서 백엔드의 /socket.io/socket.io.esm.min.js를 import로 불러올 수 있는지(CORS 헤더) 확인하고, 막히면 그 파일을 memo-app/vendor/에 복사해서 쓰는 방식으로 바꿔줘.
 
 **확인**: 테스트 통과. 로컬 백엔드 실행 후 잘못된 토큰으로는 연결이 거부된다. 브라우저 콘솔에 socket.io 클라이언트 불러오기 CORS 오류가 없다.
 
-### [ ] C4. 방 · 메시지
+### [x] C4. 방 · 메시지
 > chat-service에 room:list, room:open, room:history, room:sync, room:read, message:send를 프로토콜대로 구현해줘. 팀 방은 요청마다 팀원인지 확인하고, rate limit을 넣어줘. 알림(message:new, room:updated)은 그때의 멤버 명단을 읽어 각자의 user:{uid}로 보내줘. 팀 방은 lastReadSeq가 없으면 unread 0, 처음 열 때 lastReadSeq를 lastSeq로 저장(03 문서 6.5). room:sync는 hasMore를 돌려줘. 팀 삭제 시 그 팀의 채팅 데이터도 함께 지우도록 routes/teams.js의 삭제 patch에 추가해줘(03 문서 7장). 메모리 저장소로 테스트해줘.
 
 **확인**: 팀원이 아닌 사용자가 NOT_A_MEMBER를 받는 테스트, 11번째 연속 메시지가 RATE_LIMITED인 테스트, **팀에서 빠진 사람에게 message:new가 가지 않는** 테스트, 새 팀원의 팀 방 unread가 0인 테스트가 통과한다.
 
-### [ ] C5. DM · 접속 상태 · 입력 중
+### [x] C5. DM · 접속 상태 · 입력 중
 > dm:open(이메일 또는 uid — 이메일은 기존 팀원 추가처럼 normalizeEmail + auth.getUserByEmail), room:added, presence:update(5초 유예), typing:start/stop과 자동 만료를 구현해줘. 타이머는 테스트에서 가짜 시간으로 확인해줘.
 
 **확인**: 자기 자신 DM은 CANNOT_DM_SELF, 없는 이메일은 USER_NOT_FOUND. 같은 두 사람은 누가 시작해도 같은 방 ID.

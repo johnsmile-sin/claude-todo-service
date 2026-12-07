@@ -8,6 +8,7 @@ const { createTodoRouter, isValidId } = require('../lib/todo-router');
 const {
   TEAM_LIMITS, validateTeamName, normalizeEmail, isMember, isOwner, publicTeam, validateAssignee,
 } = require('../lib/team-schema');
+const { teamChatDeletePatch } = require('../chat/chat-store');
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -87,11 +88,16 @@ router.patch('/:teamId', loadTeam, ownerOnly, async (req, res) => {
   } catch (err) { fail(res, err, 'rename'); }
 });
 
-// DELETE /api/teams/:teamId — 팀 삭제 (팀장). 팀 할일도 함께 삭제
+// DELETE /api/teams/:teamId — 팀 삭제 (팀장). 팀 할일·팀 채팅방도 함께 삭제
 router.delete('/:teamId', loadTeam, ownerOnly, async (req, res) => {
   try {
-    const patch = { [`teams/${req.teamId}`]: null, [`teamTodos/${req.teamId}`]: null };
-    for (const uid of Object.keys(req.team.members || {})) patch[`userTeams/${uid}/${req.teamId}`] = null;
+    const memberUids = Object.keys(req.team.members || {});
+    const patch = {
+      [`teams/${req.teamId}`]: null,
+      [`teamTodos/${req.teamId}`]: null,
+      ...teamChatDeletePatch(req.teamId, memberUids), // 채팅: 방 정보·메시지·중복 색인·읽은 위치
+    };
+    for (const uid of memberUids) patch[`userTeams/${uid}/${req.teamId}`] = null;
     await adminDb('PATCH', '/', patch);
     res.json({ success: true });
   } catch (err) { fail(res, err, 'delete'); }

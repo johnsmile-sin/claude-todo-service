@@ -27,8 +27,8 @@ app.use((req, _res, next) => { console.log(`${req.method} ${req.path}`); next();
 // ?deep=1: 서비스 계정 키로 Google 토큰 발급이 되는지, DB 주소가 있는지 점검 (비밀값은 내보내지 않고 통과 여부만, 1분 캐시)
 let deepCache = null;
 app.get('/api/health', async (req, res) => {
-  // api: 서버 기능이 바뀔 때마다 올린다 (3 = 태그·프로젝트·반복, 4 = 팀 공간·담당자, 6 = AI 기능 삭제, 7 = 토큰 갱신)
-  const out = { ok: true, schemaVersion: require('./src/lib/todo-schema').SCHEMA_VERSION, api: 7 };
+  // api: 서버 기능이 바뀔 때마다 올린다 (3 = 태그·프로젝트·반복, 4 = 팀 공간·담당자, 6 = AI 기능 삭제, 7 = 토큰 갱신, 8 = 채팅)
+  const out = { ok: true, schemaVersion: require('./src/lib/todo-schema').SCHEMA_VERSION, api: 8 };
   if (req.query.deep) {
     // 1분 캐시 (외부 호출이 잦아지지 않도록), 매번 저장된 키로 새 토큰을 받아 확인
     if (!deepCache || Date.now() - deepCache.at > 60 * 1000) {
@@ -58,4 +58,7 @@ app.use('/api/todos', todosRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/teams', teamsRoutes);
 
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+const server = app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+
+// 채팅 (Socket.IO) — 같은 서버·같은 포트에 붙인다. 코드: src/chat/, 문서: docs/chat/
+require('./src/chat').startChat(server, { allowedOrigins });
