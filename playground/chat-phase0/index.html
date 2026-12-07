@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>채팅 원리 실습 P0-1 — 에코</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; color: #1f2937; }
+    h1 { font-size: 20px; }
+    .status { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 14px; background: #e5e7eb; }
+    .status.open { background: #d1fae5; color: #065f46; }
+    .status.closed { background: #fee2e2; color: #991b1b; }
+    #log { border: 1px solid #d1d5db; border-radius: 8px; height: 280px; overflow-y: auto; padding: 8px; margin: 12px 0; background: #f9fafb; }
+    #log div { padding: 3px 0; font-size: 14px; white-space: pre-wrap; }
+    .me { color: #1d4ed8; }
+    .server { color: #065f46; }
+    .http { color: #7c2d12; }
+    .sys { color: #4b5563; font-style: italic; }
+    form { display: flex; gap: 8px; }
+    input { flex: 1; padding: 8px; font-size: 15px; border: 1px solid #9ca3af; border-radius: 6px; }
+    button { padding: 8px 14px; font-size: 15px; border-radius: 6px; border: 1px solid #4b5563; background: #fff; cursor: pointer; }
+    .row { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <h1>채팅 원리 실습 P0-1 — WebSocket 에코</h1>
+  <p>연결 상태: <span id="status" class="status">연결 중…</span></p>
+
+  <div id="log" aria-live="polite"></div>
+
+  <form id="form">
+    <label for="text" class="sys" style="position:absolute;left:-9999px">보낼 글자</label>
+    <input id="text" placeholder="보낼 글자를 입력하고 Enter" autocomplete="off">
+    <button type="submit">보내기</button>
+  </form>
+
+  <div class="row">
+    <button id="httpBtn" type="button">비교: HTTP로 서버 시간 묻기</button>
+    <button id="closeBtn" type="button">연결 끊기</button>
+    <button id="openBtn" type="button">다시 연결</button>
+  </div>
+
+  <script>
+    // 화면에 한 줄 추가 — 받은 글자는 항상 textContent로 넣는다(HTML로 해석하지 않음)
+    const log = document.getElementById('log');
+    function addLine(text, cls) {
+      const div = document.createElement('div');
+      div.className = cls;
+      div.textContent = text;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    const statusEl = document.getElementById('status');
+    function setStatus(text, cls) {
+      statusEl.textContent = text;
+      statusEl.className = 'status ' + (cls || '');
+    }
+
+    let socket = null;
+
+    function connect() {
+      // http:// 대신 ws:// 로 시작하는 주소. 브라우저가 Upgrade 헤더를 붙인 HTTP 요청을 보낸다
+      const url = `ws://${location.host}`;
+      addLine(`[연결 시도] ${url}`, 'sys');
+      setStatus('연결 중…');
+      socket = new WebSocket(url);
+
+      // 핸드셰이크 성공(서버가 101 응답) → 이제 연결이 열린 채로 유지된다
+      socket.addEventListener('open', () => {
+        setStatus('연결됨', 'open');
+        addLine('[연결됨] 이제 연결이 계속 열려 있어요', 'sys');
+      });
+
+      // 서버가 보낸 메시지 — 내가 묻지 않았어도 언제든 도착할 수 있다
+      socket.addEventListener('message', (event) => {
+        addLine(event.data, 'server');
+      });
+
+      socket.addEventListener('close', (event) => {
+        setStatus('연결 끊김', 'closed');
+        addLine(`[끊김] 종료 코드 ${event.code}`, 'sys');
+      });
+
+      socket.addEventListener('error', () => {
+        addLine('[오류] 서버에 연결할 수 없어요. 서버가 켜져 있는지 확인하세요', 'sys');
+      });
+    }
+
+    document.getElementById('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('text');
+      const text = input.value.trim();
+      if (!text) return;
+      if (!socket || socket.readyState !== WebSocket.OPEN) {
+        addLine('[안내] 연결이 열려 있지 않아 보낼 수 없어요', 'sys');
+        return;
+      }
+      socket.send(text); // 새 요청을 만들지 않고, 열려 있는 연결로 프레임 하나를 보낸다
+      addLine(`나: ${text}`, 'me');
+      input.value = '';
+    });
+
+    // 비교용: HTTP는 매번 새 요청 → 응답 하나 → 끝
+    document.getElementById('httpBtn').addEventListener('click', async () => {
+      const res = await fetch('/api/time');
+      const data = await res.json();
+      addLine(`HTTP 응답: 서버 시간 ${data.now} (요청 1번에 응답 1번, 그리고 끝)`, 'http');
+    });
+
+    document.getElementById('closeBtn').addEventListener('click', () => {
+      if (socket) socket.close(1000); // 1000 = 정상 종료
+    });
+    document.getElementById('openBtn').addEventListener('click', () => {
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        addLine('[안내] 이미 연결되어 있어요', 'sys');
+        return;
+      }
+      connect();
+    });
+
+    connect();
+  </script>
+</body>
+</html>

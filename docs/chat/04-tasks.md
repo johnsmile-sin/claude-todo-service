@@ -11,7 +11,7 @@
 - 이 폴더(`Desktop\CESCO\claude-todo-service-main`)는 ZIP으로 받은 것이라 Git 연결이 없다. 내용은 GitHub `main`(커밋 `9b93f34`)과 같다(2026-12-07 확인). 그래서 S0에서 이 폴더를 GitHub 저장소에 연결한다.
 - 테스트용 계정 2개를 준비한다 (서로 다른 팀, 그리고 같은 팀 하나). 운영 DB를 쓰므로 테스트 팀 이름에 `[테스트]`를 붙인다.
 
-### [ ] S0. Git 연결 (최초 1번)
+### [x] S0. Git 연결 (최초 1번)
 **프롬프트**
 > 이 폴더는 GitHub 저장소 https://github.com/johnsmile-sin/claude-todo-service 의 main을 ZIP으로 받은 것이고 .git이 없어. 파일을 지우거나 덮어쓰지 말고 이 폴더를 그 저장소에 연결해줘 (git init → remote 추가 → fetch → main 브랜치를 origin/main에 맞추되 작업 폴더 파일은 그대로). 연결 뒤 git status로 바뀐 파일이 CLAUDE.md와 docs/chat만인지 확인하고, 그 둘을 "docs: 채팅 기능 계획 문서 추가"로 커밋해줘. push는 하지 마. git이 설치돼 있지 않으면 설치 방법을 알려줘.
 
@@ -21,7 +21,7 @@
 
 ## Phase 0 — 원리 실습 (배포와 무관)
 
-### [ ] P0-1. 에코 서버
+### [x] P0-1. 에코 서버
 > `playground/chat-phase0`에 `ws` 라이브러리만 써서 WebSocket 에코 서버와 HTML 클라이언트를 만들어줘. backend·memo-app과 완전히 분리해서 따로 실행되게 해줘. HTTP 요청과 WebSocket 연결의 차이(핸드셰이크, Upgrade 헤더, 연결 유지)를 주석과 설명으로 알려줘.
 
 **확인**: 보낸 글자가 그대로 돌아온다. 개발자도구 Network → WS 탭에서 프레임이 보인다.

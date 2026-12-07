@@ -1,0 +1,13 @@
+{
+  "name": "chat-phase0",
+  "version": "1.0.0",
+  "private": true,
+  "description": "채팅 원리 실습 (Phase 0) — 배포 대상 아님",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.23.1"
+  }
+}
