@@ -2,7 +2,7 @@
 // 사용 예: docs/chat/chat-client.md / 화면: chat-view.js / 계산: chat-model.js
 //
 // 상태(status): connecting → connected ⇄ disconnected / reconnecting,  첫 연결이 5초 넘게 걸리면 waking(Render 깨우는 중)
-// 이벤트(on): status, session, message, room:added, room:updated, presence, typing, synced, resync, room-error, auth-failed
+// 이벤트(on): status, session, message, room:added, room:updated, presence, typing, read, synced, resync, room-error, auth-failed
 
 import { EVENTS, ERRORS, LIMITS, errorMessage } from './chat-protocol.js';
 import { newClientMsgId } from './chat-model.js';
@@ -125,6 +125,7 @@ export function createChatClient({
     socket.on(EVENTS.ROOM_UPDATED, (data) => fire('room:updated', data));
     socket.on(EVENTS.PRESENCE_UPDATE, (data) => fire('presence', data));
     socket.on(EVENTS.TYPING_UPDATE, (data) => fire('typing', data));
+    socket.on(EVENTS.READ_UPDATE, (data) => fire('read', data)); // { roomId, uid, lastReadSeq }
   }
 
   function disconnect() {

@@ -25,6 +25,7 @@
 //   getAfter(roomId, afterSeq, limit)                → { messages, hasMore }
 //   getUserChats(uid)                                → { [roomId]: { lastReadSeq?, joinedAt? } }
 //   setLastReadSeq(uid, roomId, seq)                 → true(저장) | false(기존 값이 같거나 큼)
+//   getLastReadSeqs(roomId, uids)                    → { [uid]: lastReadSeq | null }  (읽음 표시용)
 //   -- 기존 앱 데이터 읽기 (팀·이름) --
 //   getTeam(teamId)                                  → { name, members: { uid: { name } } } | null
 //   getUserTeamIds(uid)                              → [teamId]
@@ -32,7 +33,7 @@
 
 const STORE_METHODS = [
   'getRoom', 'ensureDmRoom', 'reserveClientMsgId', 'releaseClientMsgId', 'appendMessage', 'getMessage',
-  'getLatest', 'getBefore', 'getAfter', 'getUserChats', 'setLastReadSeq',
+  'getLatest', 'getBefore', 'getAfter', 'getUserChats', 'setLastReadSeq', 'getLastReadSeqs',
   'getTeam', 'getUserTeamIds', 'getUserName',
 ];
 

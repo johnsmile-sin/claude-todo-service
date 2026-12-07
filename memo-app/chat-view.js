@@ -10,7 +10,7 @@ import { LIMITS } from './chat-protocol.js';
 import {
   sortRooms, totalUnread, upsertRoom, applyRoomUpdate, applyNewMessage, markRoomRead,
   mergeMessages, pendingMessage, setPendingStatus, lastConfirmedSeq, firstConfirmedSeq,
-  withDateDividers, formatTime, typingText, STATUS_LABELS, newClientMsgId,
+  withDateDividers, formatTime, typingText, STATUS_LABELS, newClientMsgId, unreadReaders,
 } from './chat-model.js';
 import { initialOf } from './todo-model.js';
 
@@ -215,6 +215,16 @@ function messageNode(m) {
   } else if (m.seq == null) {
     meta.push(el('span', { class: 'chat-sending', text: '보내는 중…' }));
   } else {
+    // 내 메시지: 아직 읽지 않은 사람 수 (모두 읽으면 사라짐)
+    const unread = mine ? unreadReaders(m, [...active.members].map(([uid, v]) => ({ uid, ...v }))) : 0;
+    if (unread > 0) {
+      meta.push(el('span', {
+        class: 'chat-read-count',
+        text: String(unread),
+        title: `읽지 않은 사람 ${unread}명`,
+        'aria-label': `읽지 않은 사람 ${unread}명`,
+      }));
+    }
     meta.push(el('time', { class: 'chat-time', text: formatTime(m.createdAt) }));
   }
   return el('div', { class: `chat-msg${mine ? ' mine' : ''}${m.seq == null ? ' pending' : ''}` }, [
@@ -268,7 +278,7 @@ async function openRoom(roomId) {
     if (seq !== opening) return;
     active = {
       room: data.room,
-      members: new Map(data.members.map((m) => [m.uid, { name: m.name, online: m.online }])),
+      members: new Map(data.members.map((m) => [m.uid, { name: m.name, online: m.online, lastReadSeq: m.lastReadSeq || 0, joinedAt: m.joinedAt || 0 }])),
       messages: data.messages,
       hasMore: data.hasMore,
       typing: [],
@@ -437,6 +447,14 @@ function wireClient() {
       active.members.get(uid).online = online;
       renderHeader();
     }
+  });
+  // 누군가 읽음 → 내 메시지의 '안 읽은 사람 수' 갱신
+  client.on('read', ({ roomId, uid, lastReadSeq }) => {
+    if (!active || active.room.id !== roomId || !active.members.has(uid)) return;
+    const member = active.members.get(uid);
+    if (lastReadSeq <= (member.lastReadSeq || 0)) return;
+    member.lastReadSeq = lastReadSeq;
+    renderMessages();
   });
   client.on('typing', ({ roomId, users }) => {
     if (active && active.room.id === roomId) { active.typing = users; renderTyping(); }

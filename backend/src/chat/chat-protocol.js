@@ -21,6 +21,7 @@ const EVENTS = Object.freeze({
   MESSAGE_NEW: 'message:new',
   PRESENCE_UPDATE: 'presence:update',
   TYPING_UPDATE: 'typing:update',
+  READ_UPDATE: 'read:update',       // 누군가 읽은 위치가 바뀜 → 내 메시지의 '안 읽은 사람 수' 갱신
 });
 
 const ERRORS = Object.freeze({

@@ -64,7 +64,9 @@ test('message:send: 보낸 사람은 서버가 채우고, 현재 멤버 모두�
   assert.equal(message.seq, 1);
   assert.deepEqual(message.sender, { uid: 'u1', name: '민지' });
   const events = sent.map((s) => [s.event, s.uids.join(',')]);
-  assert.deepEqual(events, [['message:new', 'u1,u2'], ['room:updated', 'u1,u2']]);
+  // 보낸 사람은 자기 메시지까지 읽은 것 → read:update
+  assert.deepEqual(events, [['message:new', 'u1,u2'], ['room:updated', 'u1,u2'], ['read:update', 'u1,u2']]);
+  assert.deepEqual(sent[2].payload, { roomId: TEAM_ROOM, uid: 'u1', lastReadSeq: 1 });
   assert.deepEqual(sent[1].payload, { roomId: TEAM_ROOM, lastSeq: 1, lastMessage: { content: '첫 메시지', senderName: '민지', createdAt: clock } });
   assert.equal(await code(say(svc, 'u3')), 'NOT_A_MEMBER');
 });
@@ -255,4 +257,45 @@ test('접속 상태는 DM 상대에게도 알린다, session은 내 정보와 �
   const s = await svc.session('u3');
   assert.deepEqual(s.user, { uid: 'u3', name: '서연', online: true });
   assert.deepEqual(s.rooms.map((r) => r.id), ['dm:u2:u3']);
+});
+
+// ── 다음 1: 상대 읽음 표시 ──
+test('읽음 표시: 방을 열면 멤버마다 읽은 위치·팀에 들어온 시각을 준다', async () => {
+  const { store, svc } = setup();
+  store._setTeam('t1', { name: '[테스트] 개발팀', members: { u1: { name: '민지', joinedAt: '2026-12-01T00:00:00.000Z' }, u2: { name: '준호', joinedAt: '2026-12-05T00:00:00.000Z' } } });
+  await say(svc, 'u1'); await say(svc, 'u1');
+  const r = await svc.openRoom('u1', { roomId: TEAM_ROOM });
+  const byUid = Object.fromEntries(r.members.map((m) => [m.uid, m]));
+  assert.equal(byUid.u1.lastReadSeq, 2);             // 보낸 사람은 자기 메시지까지 읽음
+  assert.equal(byUid.u2.lastReadSeq, 0);             // 준호는 아직 안 읽음
+  assert.equal(byUid.u2.joinedAt, Date.parse('2026-12-05T00:00:00.000Z'));
+});
+
+test('읽음 표시: 상대가 읽으면 방 멤버에게 read:update, 이미 읽은 위치 이하로는 알리지 않는다', async () => {
+  const { svc, sent } = setup();
+  await svc.openRoom('u2', { roomId: TEAM_ROOM });
+  await say(svc, 'u1'); await say(svc, 'u1');
+  sent.length = 0;
+  await svc.read('u2', { roomId: TEAM_ROOM, seq: 2 });
+  const reads = sent.filter((s) => s.event === 'read:update');
+  assert.deepEqual(reads.map((s) => [s.uids.join(','), s.payload]), [['u1,u2', { roomId: TEAM_ROOM, uid: 'u2', lastReadSeq: 2 }]]);
+  await svc.read('u2', { roomId: TEAM_ROOM, seq: 1 });
+  await svc.read('u2', { roomId: TEAM_ROOM, seq: 2 });
+  assert.equal(sent.filter((s) => s.event === 'read:update').length, 1);
+});
+
+test('읽음 표시: 새 팀원이 팀 방을 처음 열 때도 알린다, DM도 같은 방식', async () => {
+  const { svc, sent } = setup();
+  await say(svc, 'u1');
+  sent.length = 0;
+  await svc.openRoom('u2', { roomId: TEAM_ROOM });
+  assert.deepEqual(sent.filter((s) => s.event === 'read:update').map((s) => s.payload), [{ roomId: TEAM_ROOM, uid: 'u2', lastReadSeq: 1 }]);
+
+  const { room } = await svc.openDm('u1', { email: 'c@x.com' });
+  await say(svc, 'u1', 'DM', room.id);
+  const dmOpen = await svc.openRoom('u1', { roomId: room.id });
+  assert.equal(dmOpen.members.find((m) => m.uid === 'u3').lastReadSeq, 0);
+  sent.length = 0;
+  await svc.read('u3', { roomId: room.id, seq: 1 });
+  assert.deepEqual(sent.find((s) => s.event === 'read:update').uids, ['u1', 'u3']);
 });

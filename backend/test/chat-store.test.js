@@ -193,3 +193,10 @@ test('[Firebase] lastReadSeq·DM 방·기존 앱 데이터 읽기', async () => 
   assert.equal(await s.getUserName('u1'), '민지');
   assert.equal(await s.getUserName('nobody'), '');
 });
+
+test('읽음 표시용: 여러 멤버의 읽은 위치를 한 번에 (메모리·Firebase)', async () => {
+  for (const s of [createMemoryStore(), createFirebaseStore(createFakeRtdb())]) {
+    await s.setLastReadSeq('u1', ROOM, 4);
+    assert.deepEqual(await s.getLastReadSeqs(ROOM, ['u1', 'u2']), { u1: 4, u2: null });
+  }
+});

@@ -97,6 +97,13 @@ function createMemoryStore() {
       return true;
     },
 
+    async getLastReadSeqs(roomId, uids) {
+      return Object.fromEntries(uids.map((u) => {
+        const entry = (userChats.get(u) || new Map()).get(roomId);
+        return [u, entry && entry.lastReadSeq != null ? entry.lastReadSeq : null];
+      }));
+    },
+
     async getTeam(teamId) {
       return clone(teams.get(teamId)) || null;
     },

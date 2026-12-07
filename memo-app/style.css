@@ -2159,6 +2159,8 @@ html[data-theme="calm"] .view-toggle, html[data-theme="calm"] .chip-select { bac
 .chat-msg.pending .chat-bubble { opacity: 0.75; }
 .chat-meta { display: flex; align-items: center; gap: 8px; margin: 3px 4px 0; font-size: 11px; color: #5f5f6e; }
 .chat-failed { color: #b3261e; font-weight: 700; }
+/* 읽음 표시: 내 메시지를 아직 안 읽은 사람 수 (#5b21b6 / 배경 #f7f7fa 대비 약 8.5:1) */
+.chat-read-count { color: #5b21b6; font-weight: 800; }
 .chat-retry { border: none; background: none; padding: 0; color: #5b21b6; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .chat-typing { min-height: 22px; padding: 2px 18px; font-size: 12px; color: #5f5f6e; background: #f7f7fa; }
 .chat-compose { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid #ececf3; }

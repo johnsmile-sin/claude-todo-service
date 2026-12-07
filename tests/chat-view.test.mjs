@@ -113,6 +113,18 @@ test('방 열기: 날짜 구분선, 메시지는 글자 그대로(HTML 해석 �
   assert.ok($('.chat-list-view').classList.contains('hidden'));
 });
 
+test('읽음 표시: 상대가 안 읽은 내 메시지에 "1", 상대가 읽으면 실시간으로 사라짐', () => {
+  const mineMeta = () => $$('.chat-msg.mine .chat-read-count');
+  assert.equal(mineMeta().length, 1);
+  assert.equal(mineMeta()[0].textContent, '1');
+  assert.equal(mineMeta()[0].getAttribute('aria-label'), '읽지 않은 사람 1명');
+  assert.equal($$('.chat-read-count').length, mineMeta().length); // 남의 메시지에는 표시 안 함
+  fire('read', { roomId: 'dm:u1:u2', uid: 'u2', lastReadSeq: 99 }); // 다른 방 → 무시
+  assert.equal(mineMeta().length, 1);
+  fire('read', { roomId: 'team:t1', uid: 'u2', lastReadSeq: 2 });
+  assert.equal(mineMeta().length, 0);
+});
+
 test('Enter로 보내기: 보내는 중 → 전송됨, Shift+Enter·한글 조합 중 Enter는 보내지 않음', async () => {
   let resolveSend;
   sendImpl = (roomId, content, cid) => new Promise((r) => { resolveSend = () => r({ ...msg(3, 'u1', content), clientMsgId: cid }); });

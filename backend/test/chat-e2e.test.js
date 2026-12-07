@@ -58,7 +58,7 @@ async function open(uid, { token = `tok-${uid}`, refresh = async () => null } = 
     refreshToken: async () => { const t = await refresh(); if (t) current = t; return t; },
     loadIo: async () => (u, opts) => io(u, { ...opts, transports: ['websocket'], reconnectionDelay: 100, reconnectionDelayMax: 200 }),
   });
-  c.got = { message: [], synced: [], session: [], status: [], 'auth-failed': [] };
+  c.got = { message: [], synced: [], session: [], status: [], read: [], 'auth-failed': [] };
   for (const ev of Object.keys(c.got)) c.on(ev, (d) => c.got[ev].push(d));
   clients.push(c);
   await c.connect();
@@ -156,4 +156,21 @@ test('토큰이 만료된 채로 연결하면 갱신 후 다시 연결된다 (�
   const bad = await open('u2', { token: 'expired-token', refresh: async () => null });
   await until(() => bad.got['auth-failed'].length);
   a.disconnect(); bad.disconnect();
+});
+
+test("읽음 표시: 상대가 방을 열어 읽으면 보낸 사람에게 실시간으로 알려진다", async () => {
+  const a = await open("u1");
+  const b = await open("u2");
+  await ready(a); await ready(b);
+  await a.openRoom("team:tA");
+  const sent = await a.sendMessage("team:tA", "읽으면 1이 사라져요");
+  const opened = await a.openRoom("team:tA");
+  const junho = opened.members.find((m) => m.uid === "u2");
+  assert.ok(junho.lastReadSeq < sent.seq, "준호는 아직 안 읽음");
+  const before = a.got.read.length;
+  const bOpen = await b.openRoom("team:tA");
+  await b.markRead("team:tA", bOpen.messages.at(-1).seq);
+  const read = await until(() => a.got.read.slice(before).find((r) => r.uid === "u2" && r.lastReadSeq >= sent.seq));
+  assert.equal(read.roomId, "team:tA");
+  a.disconnect(); b.disconnect();
 });

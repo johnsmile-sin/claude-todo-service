@@ -116,8 +116,29 @@ function createChatService({
     return sortRooms([...teamRooms, ...dmRooms].filter(Boolean));
   }
 
+  // 팀원이 팀에 들어온 시각 (그 전 메시지는 그 사람의 "안 읽음"으로 세지 않는다). DM은 처음부터
+  function joinedAtOf(acc, uid) {
+    const m = acc.team && acc.team.members && acc.team.members[uid];
+    return (m && Date.parse(m.joinedAt)) || 0;
+  }
+
+  // 멤버: 이름·접속 상태 + 읽음 표시용 읽은 위치·들어온 시각
   async function membersOf(acc) {
-    return Promise.all(acc.memberIds.map(async (m) => ({ uid: m, name: await nameOf(m, acc.team), online: isOnline(m) })));
+    const reads = await store.getLastReadSeqs(acc.roomId, acc.memberIds);
+    return Promise.all(acc.memberIds.map(async (m) => ({
+      uid: m,
+      name: await nameOf(m, acc.team),
+      online: isOnline(m),
+      lastReadSeq: reads[m] == null ? 0 : reads[m],
+      joinedAt: joinedAtOf(acc, m),
+    })));
+  }
+
+  // 읽은 위치를 저장하고, 앞으로 나아갔으면 방 멤버에게 알린다 (상대 화면의 '안 읽은 사람 수' 갱신)
+  async function saveRead(uid, acc, seq) {
+    if (await store.setLastReadSeq(uid, acc.roomId, seq)) {
+      notify(acc.memberIds, P.EVENTS.READ_UPDATE, { roomId: acc.roomId, uid, lastReadSeq: seq });
+    }
   }
 
   // ── 방 열기·이전 메시지·놓친 메시지·읽음 ──
@@ -132,7 +153,7 @@ function createChatService({
     const room = await roomView(uid, acc, entry);
     // 팀 방에 처음 들어온 사람: 지금 위치를 읽은 위치로 저장 (6.5)
     if (acc.type === 'team' && (!entry || entry.lastReadSeq == null)) {
-      await store.setLastReadSeq(uid, roomId, room.lastSeq);
+      await saveRead(uid, acc, room.lastSeq);
     }
     return { room, members, messages: page.messages.map((m) => toMessage(roomId, m)), hasMore: page.hasMore };
   }
@@ -152,7 +173,7 @@ function createChatService({
   async function read(uid, { roomId, seq }) {
     const acc = await access(uid, roomId);
     const lastSeq = (acc.room && acc.room.lastSeq) || 0;
-    await store.setLastReadSeq(uid, roomId, Math.min(seq, lastSeq));
+    await saveRead(uid, acc, Math.min(seq, lastSeq));
     return {};
   }
 
@@ -236,6 +257,8 @@ function createChatService({
     stopTypingNow(uid, roomId, acc.memberIds);
     notify(acc.memberIds, P.EVENTS.MESSAGE_NEW, { message });
     notify(acc.memberIds, P.EVENTS.ROOM_UPDATED, { roomId, lastSeq: saved.seq, lastMessage });
+    // 보낸 사람은 여기까지 읽은 것 (내 방 목록에 내 메시지가 '안 읽음'으로 쌓이지 않고, 상대 메시지의 읽음 표시도 갱신)
+    await saveRead(uid, acc, saved.seq).catch((err) => console.error('[chat read]', err.message));
     return { message };
   }
 

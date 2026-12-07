@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   sortRooms, totalUnread, upsertRoom, applyRoomUpdate, applyNewMessage, markRoomRead,
   mergeMessages, pendingMessage, setPendingStatus, lastConfirmedSeq, firstConfirmedSeq,
-  withDateDividers, formatTime, typingText, newClientMsgId, STATUS_LABELS,
+  withDateDividers, formatTime, typingText, newClientMsgId, STATUS_LABELS, unreadReaders,
 } from '../memo-app/chat-model.js';
 import { isValidClientMsgId } from '../memo-app/chat-protocol.js';
 
@@ -85,4 +85,18 @@ test('클라이언트 메시지 ID는 프로토콜 형식에 맞고 겹치지 �
   const ids = new Set(Array.from({ length: 100 }, newClientMsgId));
   assert.equal(ids.size, 100);
   for (const id of ids) assert.ok(isValidClientMsgId(id), id);
+});
+
+test("읽음 표시: 안 읽은 사람 수 — 보낸 사람·나중에 들어온 사람 제외, 보내는 중은 0", () => {
+  const m = msg("team:t1", 5, "u1", 1000);
+  const members = [
+    { uid: "u1", lastReadSeq: 5, joinedAt: 0 },   // 보낸 사람
+    { uid: "u2", lastReadSeq: 4, joinedAt: 0 },   // 안 읽음
+    { uid: "u3", lastReadSeq: 5, joinedAt: 0 },   // 읽음
+    { uid: "u4", lastReadSeq: 0, joinedAt: 2000 }, // 메시지 뒤에 들어옴
+    { uid: "u5" },                                  // 기록 없음 = 안 읽음
+  ];
+  assert.equal(unreadReaders(m, members), 2);
+  assert.equal(unreadReaders({ ...m, seq: null }, members), 0);
+  assert.equal(unreadReaders(m, members.map((x) => ({ ...x, lastReadSeq: 9 }))), 0);
 });

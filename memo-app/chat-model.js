@@ -84,6 +84,19 @@ export function firstConfirmedSeq(messages) {
   return m ? m.seq : null;
 }
 
+// 읽음 표시: 이 메시지를 아직 읽지 않은 사람 수 (보낸 사람 제외, 메시지 뒤에 방에 들어온 사람 제외)
+// members: [{ uid, lastReadSeq, joinedAt }]
+export function unreadReaders(message, members) {
+  if (message.seq == null) return 0; // 보내는 중인 메시지는 아직 셀 수 없다
+  let n = 0;
+  for (const m of members) {
+    if (m.uid === message.sender.uid) continue;
+    if ((m.joinedAt || 0) > message.createdAt) continue;
+    if ((m.lastReadSeq || 0) < message.seq) n++;
+  }
+  return n;
+}
+
 // 날짜 구분선 넣기: [{ type: 'date', key, label } | { type: 'message', message }]
 export function withDateDividers(messages) {
   const out = [];

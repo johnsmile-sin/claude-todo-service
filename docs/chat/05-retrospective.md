@@ -26,6 +26,6 @@
 - 확인 순서: `06-acceptance.md`
 
 ## 다음
-- 다음 1: 상대 읽음 표시 (`userChats/{uid}/{roomId}/lastReadSeq`를 상대에게 알리기), 이미지
+- 다음 1: ~~상대 읽음 표시~~ (2026-12-07 완료: `read:update`, `unreadReaders`), 이미지
 - 다음 2: 할일 댓글 — `todo:{todoId}` 방으로 `chat-client.js` 재사용
 - 다음 3: 할일 5초 갱신을 소켓 알림으로 교체

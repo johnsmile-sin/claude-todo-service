@@ -165,13 +165,14 @@ test('재연결 후 열린 방은 화면의 마지막 번호 이후를 room:sync
 test('서버 알림을 이벤트로 전달 (message, room:added, room:updated, presence, typing)', async () => {
   const { client, socket } = await setup();
   const got = [];
-  for (const ev of ['message', 'room:added', 'room:updated', 'presence', 'typing', 'session']) client.on(ev, (d) => got.push(ev));
+  for (const ev of ['message', 'room:added', 'room:updated', 'presence', 'typing', 'read', 'session']) client.on(ev, (d) => got.push(ev));
   socket.fire('message:new', { message: { seq: 1, roomId: 'x' } });
   socket.fire('room:added', { room: {} });
   socket.fire('room:updated', {});
   socket.fire('presence:update', {});
   socket.fire('typing:update', {});
-  assert.deepEqual(got, ['message', 'room:added', 'room:updated', 'presence', 'typing']);
+  socket.fire('read:update', { roomId: 'x', uid: 'u2', lastReadSeq: 1 });
+  assert.deepEqual(got, ['message', 'room:added', 'room:updated', 'presence', 'typing', 'read']);
 });
 
 test('입력 중: 2초에 한 번만 start, 3초 입력이 없으면 stop, 전송하면 stop 없이 정리', async (t) => {

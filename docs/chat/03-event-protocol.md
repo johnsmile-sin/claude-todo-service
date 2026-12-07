@@ -13,6 +13,7 @@
 ## 2. 데이터 형태
 ```js
 User    = { uid, name, online }                 // 이메일은 보내지 않음
+Member  = { uid, name, online, lastReadSeq, joinedAt }  // room:open 응답. 읽음 표시용 (joinedAt: 팀에 들어온 시각 ms, DM은 0)
 Room    = {
   id,                       // 팀: "team:{teamId}", DM: "dm:{작은uid}:{큰uid}"
   type,                     // 'team' | 'dm'
@@ -47,7 +48,7 @@ io(BACKEND_URL, { auth: (cb) => cb({ token: 최신_idToken }) })  // 함수로 �
 | 이벤트 | payload | ack data | 에러 |
 |---|---|---|---|
 | `room:list` | `{}` | `{ rooms: Room[] }` | — |
-| `room:open` | `{ roomId }` | `{ room, members: User[], messages: Message[], hasMore }` (최근 30) | `ROOM_NOT_FOUND`, `NOT_A_MEMBER` |
+| `room:open` | `{ roomId }` | `{ room, members: Member[], messages: Message[], hasMore }` (최근 30) | `ROOM_NOT_FOUND`, `NOT_A_MEMBER` |
 | `room:history` | `{ roomId, beforeSeq }` | `{ messages, hasMore }` (beforeSeq 이전 30) | `NOT_A_MEMBER` |
 | `room:sync` | `{ roomId, afterSeq }` | `{ messages, hasMore }` (afterSeq 이후, 오래된 순 최대 200. 더 남았으면 `hasMore: true`) | `NOT_A_MEMBER` |
 | `room:read` | `{ roomId, seq }` | `{}` | `NOT_A_MEMBER` |
@@ -68,6 +69,7 @@ io(BACKEND_URL, { auth: (cb) => cb({ token: 최신_idToken }) })  // 함수로 �
 | `message:new` | `{ message }` | 방 멤버 (현재 명단 기준, 보낸 사람 포함) |
 | `presence:update` | `{ uid, online }` | 그 사용자와 방을 함께 쓰는 사람 |
 | `typing:update` | `{ roomId, users: [{ uid, name }] }` | 방 멤버 (현재 명단 기준) |
+| `read:update` | `{ roomId, uid, lastReadSeq }` | 방 멤버 (현재 명단 기준). 누군가의 읽은 위치가 앞으로 나아갔을 때 |
 
 - "받는 대상"은 모두 각 사람의 `user:{uid}` 소켓룸으로 보낸다 (3장 참고). 팀에서 빠진 사람에게는 보내지 않는다
 
@@ -101,6 +103,12 @@ io(BACKEND_URL, { auth: (cb) => cb({ token: 최신_idToken }) })  // 함수로 �
 - 팀 방에 `lastReadSeq` 기록이 없으면(새 팀원) unread는 0으로 본다. 처음 `room:open`할 때 `lastReadSeq = lastSeq`로 저장한다 → 팀에 들어오자마자 예전 메시지 수백 개가 "안 읽음"으로 보이지 않게
 - DM은 처음 생길 때 `lastReadSeq = 0`이므로 기존 규칙 그대로
 - 클라이언트: 보고 있는 방에서 새 메시지가 화면에 보이면 `room:read`. 다른 방의 `message:new`는 unread +1
+- 메시지를 보낸 사람은 그 메시지까지 읽은 것으로 저장한다
+
+### 6.6 읽음 표시 (2026-12-07 추가)
+- 서버: 읽은 위치가 앞으로 나아가면(`room:read`, 팀 방 첫 열기, 메시지 전송) 방 멤버에게 `read:update`
+- 클라이언트: 내 메시지마다 "안 읽은 사람 수" = 보낸 사람을 뺀 멤버 중 `lastReadSeq < seq`인 사람 (메시지보다 나중에 팀에 들어온 사람은 제외). 0이면 표시하지 않음
+- 계산: `chat-model.js`의 `unreadReaders`
 
 ## 7. 저장 구조 (Realtime Database, 서버만 접근)
 ```

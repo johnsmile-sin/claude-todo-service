@@ -101,6 +101,11 @@ function createFirebaseStore(db) {
       return result.committed;
     },
 
+    async getLastReadSeqs(roomId, uids) {
+      const values = await Promise.all(uids.map((u) => val(`userChats/${u}/${roomId}/lastReadSeq`)));
+      return Object.fromEntries(uids.map((u, i) => [u, values[i] == null ? null : values[i]]));
+    },
+
     async getTeam(teamId) {
       return val(`teams/${teamId}`);
     },
